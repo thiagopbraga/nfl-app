@@ -1,0 +1,677 @@
+"""Cliente assíncrono para os endpoints públicos da ESPN NFL com cache TTL e fallback."""
+
+from functools import lru_cache
+import json
+from pathlib import Path
+from typing import Any
+
+import httpx
+
+from app.core.cache import cache_store
+from app.core.config import get_settings
+from app.schemas.nfl import (
+    CompetitorInfo,
+    GameCard,
+    GameDetailResponse,
+    GameLeader,
+    LinescorePeriod,
+    NewsItem,
+    NewsResponse,
+    ScoreboardResponse,
+    ScoringPlay,
+    StandingsDivision,
+    StandingsResponse,
+    StandingsTeamEntry,
+    TeamDetailResponse,
+    TeamListResponse,
+    TeamMeta,
+    TeamScheduleItem,
+    TeamStatRow,
+    WeekOption,
+)
+from app.services.broadcast_service import resolve_broadcasts
+
+DATA_DIR = Path(__file__).resolve().parent.parent / "data"
+SITE_API_BASE = "https://site.api.espn.com/apis/site/v2/sports/football/nfl"
+STANDINGS_API_URL = "https://site.api.espn.com/apis/v2/sports/football/nfl/standings"
+
+ABBR_ALIASES: dict[str, str] = {
+    "WAS": "WSH",
+    "LA": "LAR",
+}
+
+STAT_LABEL_MAP: dict[str, tuple[str, str]] = {
+    "totalYards": ("Jardas Totais", "Total Yards"),
+    "netPassingYards": ("Jardas Aéreas", "Passing Yards"),
+    "rushingYards": ("Jardas Terrestres", "Rushing Yards"),
+    "firstDowns": ("First Downs", "First Downs"),
+    "thirdDownEff": ("3ª Descida", "3rd Down Eff."),
+    "fourthDownEff": ("4ª Descida", "4th Down Eff."),
+    "turnovers": ("Turnovers", "Turnovers"),
+    "totalPenaltiesYards": ("Faltas (Jardas)", "Penalties (Yards)"),
+    "possessionTime": ("Tempo de Posse", "Possession Time"),
+    "sacks": ("Sacks Sofridos", "Sacks Allowed"),
+}
+
+
+def normalize_abbr(abbr: str | None) -> str:
+    if not abbr:
+        return "NFL"
+    upper = abbr.strip().upper()
+    return ABBR_ALIASES.get(upper, upper)
+
+
+@lru_cache
+def load_teams_meta() -> list[TeamMeta]:
+    path = DATA_DIR / "teams_meta.json"
+    with path.open("r", encoding="utf-8") as fh:
+        raw = json.load(fh)
+    return [TeamMeta(**item) for item in raw]
+
+
+@lru_cache
+def teams_by_abbr() -> dict[str, TeamMeta]:
+    return {t.abbr: t for t in load_teams_meta()}
+
+
+@lru_cache
+def teams_by_id() -> dict[str, TeamMeta]:
+    return {t.espn_id: t for t in load_teams_meta()}
+
+
+class ESPNClient:
+    """Cliente HTTP assíncrono para consultar e normalizar dados públicos da ESPN."""
+
+    def __init__(self, transport: httpx.AsyncBaseTransport | None = None) -> None:
+        self._settings = get_settings()
+        self._transport = transport
+
+    async def _get_json(self, url: str, params: dict[str, Any] | None = None) -> dict[str, Any]:
+        headers = {
+            "User-Agent": "GridironHub/0.1 (+https://github.com/thiagopbraga/nfl-app)",
+            "Accept": "application/json",
+        }
+        async with httpx.AsyncClient(
+            timeout=self._settings.espn_timeout_seconds,
+            headers=headers,
+            transport=self._transport,
+        ) as client:
+            response = await client.get(url, params=params)
+            response.raise_for_status()
+            return response.json()
+
+    def _build_competitor(self, comp_data: dict[str, Any]) -> CompetitorInfo:
+        team_raw = comp_data.get("team") or {}
+        abbr = normalize_abbr(team_raw.get("abbreviation"))
+        meta = teams_by_abbr().get(abbr) or teams_by_id().get(str(team_raw.get("id", "")))
+
+        records = comp_data.get("records") or comp_data.get("record") or []
+        record_str = None
+        if isinstance(records, list) and records:
+            record_str = records[0].get("summary") or records[0].get("displayValue")
+
+        raw_score = comp_data.get("score")
+        score: int | None = None
+        if raw_score is not None and str(raw_score).strip() != "":
+            try:
+                score = int(float(raw_score))
+            except ValueError:
+                score = None
+
+        logos = team_raw.get("logos") or []
+        logo_url = (
+            (meta.logo_url if meta else None)
+            or team_raw.get("logo")
+            or (logos[0].get("href") if logos else None)
+            or f"https://a.espncdn.com/i/teamlogos/nfl/500/{abbr.lower()}.png"
+        )
+
+        return CompetitorInfo(
+            team_abbr=abbr,
+            team_name=(meta.name if meta else team_raw.get("displayName") or abbr),
+            short_name=(meta.short_name if meta else team_raw.get("shortDisplayName") or abbr),
+            logo_url=logo_url,
+            home_away=comp_data.get("homeAway", "away"),
+            score=score,
+            record=record_str,
+            winner=bool(comp_data.get("winner", False)),
+            primary_color=(meta.primary_color if meta else f"#{team_raw.get('color', '1e293b')}"),
+        )
+
+    def _parse_game_card(
+        self,
+        event: dict[str, Any],
+        region: str,
+        lang: str,
+        default_season: int,
+        default_season_type: int,
+        default_week: int,
+    ) -> GameCard:
+        competitions = event.get("competitions") or [{}]
+        comp = competitions[0]
+        competitors = comp.get("competitors") or []
+
+        home_raw = next((c for c in competitors if c.get("homeAway") == "home"), competitors[0] if competitors else {})
+        away_raw = next((c for c in competitors if c.get("homeAway") == "away"), competitors[-1] if len(competitors) > 1 else {})
+
+        status_obj = comp.get("status") or event.get("status") or {}
+        status_type = status_obj.get("type") or {}
+        status_state = status_type.get("state", "pre")
+        status_detail = status_type.get("shortDetail") or status_type.get("description") or "Scheduled"
+
+        venue = comp.get("venue") or {}
+        address = venue.get("address") or {}
+
+        season_info = event.get("season") or {}
+        week_info = event.get("week") or {}
+
+        return GameCard(
+            id=str(event.get("id", "")),
+            season=int(season_info.get("year") or default_season),
+            season_type=int(season_info.get("type") or default_season_type),
+            week=int(week_info.get("number") or default_week),
+            date_utc=str(event.get("date") or comp.get("date") or ""),
+            name=str(event.get("name") or ""),
+            short_name=str(event.get("shortName") or ""),
+            status_state=status_state,
+            status_detail=status_detail,
+            period=status_obj.get("period"),
+            clock=status_obj.get("displayClock"),
+            venue=venue.get("fullName"),
+            city=address.get("city"),
+            home=self._build_competitor(home_raw),
+            away=self._build_competitor(away_raw),
+            broadcasts=resolve_broadcasts(event, region=region, lang=lang),
+        )
+
+    def _extract_available_weeks(self, raw: dict[str, Any], season_type: int) -> list[WeekOption]:
+        leagues = raw.get("leagues") or []
+        if leagues:
+            for cal in leagues[0].get("calendar") or []:
+                if str(cal.get("value")) == str(season_type):
+                    entries = cal.get("entries") or []
+                    weeks = [
+                        WeekOption(week=int(e["value"]), label=str(e.get("label") or f"Week {e['value']}"))
+                        for e in entries
+                        if str(e.get("value", "")).isdigit()
+                    ]
+                    if weeks:
+                        return weeks
+        if season_type == 1:
+            return [WeekOption(week=i, label=f"Preseason Week {i}") for i in range(1, 5)]
+        if season_type == 3:
+            labels = {1: "Wild Card", 2: "Divisional", 3: "Conference", 4: "Pro Bowl", 5: "Super Bowl"}
+            return [WeekOption(week=i, label=labels[i]) for i in (1, 2, 3, 5)]
+        return [WeekOption(week=i, label=f"Week {i}") for i in range(1, 19)]
+
+    async def get_scoreboard(
+        self,
+        season: int | None = None,
+        season_type: int | None = None,
+        week: int | None = None,
+        region: str = "BR",
+        lang: str = "pt-BR",
+        team: str | None = None,
+    ) -> ScoreboardResponse:
+        is_pt = lang.lower().startswith("pt")
+        cache_key = f"{season}:{season_type}:{week}:{region}:{lang}"
+        cached = cache_store.get("live" if week is None and season is None else "scoreboard", cache_key)
+
+        if cached is None:
+            params: dict[str, Any] = {}
+            if is_pt:
+                params["lang"] = "pt"
+                params["region"] = "br"
+            if season is not None:
+                params["dates"] = str(season)
+            if season_type is not None:
+                params["seasontype"] = str(season_type)
+            if week is not None:
+                params["week"] = str(week)
+
+            raw = await self._get_json(f"{SITE_API_BASE}/scoreboard", params=params)
+            season_obj = raw.get("season") or {}
+            week_obj = raw.get("week") or {}
+            resolved_season = int(season or season_obj.get("year") or 2026)
+            resolved_type = int(season_type or season_obj.get("type") or 2)
+            resolved_week = int(week or week_obj.get("number") or 1)
+
+            games = [
+                self._parse_game_card(
+                    event=ev,
+                    region=region,
+                    lang=lang,
+                    default_season=resolved_season,
+                    default_season_type=resolved_type,
+                    default_week=resolved_week,
+                )
+                for ev in (raw.get("events") or [])
+            ]
+
+            has_live = any(g.status_state == "in" for g in games)
+            result = ScoreboardResponse(
+                season=resolved_season,
+                season_type=resolved_type,
+                week=resolved_week,
+                region=region.upper(),
+                available_weeks=self._extract_available_weeks(raw, resolved_type),
+                games=games,
+            )
+            cache_store.set("live" if has_live else "scoreboard", cache_key, result)
+        else:
+            result = cached
+
+        if team:
+            target = normalize_abbr(team)
+            filtered = [g for g in result.games if g.home.team_abbr == target or g.away.team_abbr == target]
+            return result.model_copy(update={"games": filtered})
+
+        return result
+
+    async def get_game_summary(self, game_id: str, region: str = "BR", lang: str = "pt-BR") -> GameDetailResponse:
+        is_pt = lang.lower().startswith("pt")
+        cache_key = f"{game_id}:{region}:{lang}"
+        cached = cache_store.get("live", cache_key)
+        if cached is not None:
+            return cached
+
+        params: dict[str, Any] = {"event": game_id}
+        if is_pt:
+            params["lang"] = "pt"
+            params["region"] = "br"
+
+        raw = await self._get_json(f"{SITE_API_BASE}/summary", params=params)
+        header = raw.get("header") or {}
+        competitions = header.get("competitions") or [{}]
+        comp = competitions[0]
+
+        if not comp.get("venue") and (raw.get("gameInfo") or {}).get("venue"):
+            comp["venue"] = raw["gameInfo"]["venue"]
+
+        synthetic_event = {
+            "id": header.get("id") or game_id,
+            "date": comp.get("date") or "",
+            "name": " vs ".join(
+                ((c.get("team") or {}).get("displayName") or "") for c in (comp.get("competitors") or [])
+            ),
+            "shortName": " @ ".join(
+                ((c.get("team") or {}).get("abbreviation") or "") for c in reversed(comp.get("competitors") or [])
+            ),
+            "season": header.get("season") or {},
+            "week": {"number": header.get("week") or 1},
+            "competitions": [comp],
+        }
+        game_card = self._parse_game_card(
+            event=synthetic_event,
+            region=region,
+            lang=lang,
+            default_season=int((header.get("season") or {}).get("year") or 2026),
+            default_season_type=int((header.get("season") or {}).get("type") or 2),
+            default_week=int(header.get("week") or 1),
+        )
+
+        # Linescores
+        competitors = comp.get("competitors") or []
+        home_raw = next((c for c in competitors if c.get("homeAway") == "home"), {})
+        away_raw = next((c for c in competitors if c.get("homeAway") == "away"), {})
+        home_ls = home_raw.get("linescores") or []
+        away_ls = away_raw.get("linescores") or []
+        max_periods = max(len(home_ls), len(away_ls))
+        linescores: list[LinescorePeriod] = []
+        for idx in range(max_periods):
+            period_num = idx + 1
+            label = f"Q{period_num}" if period_num <= 4 else f"OT{period_num - 4 if period_num > 5 else ''}"
+            away_val = int(float(away_ls[idx].get("displayValue", 0))) if idx < len(away_ls) else 0
+            home_val = int(float(home_ls[idx].get("displayValue", 0))) if idx < len(home_ls) else 0
+            linescores.append(LinescorePeriod(period=period_num, label=label, away_score=away_val, home_score=home_val))
+
+        # Boxscore team stats
+        team_stats: list[TeamStatRow] = []
+        box_teams = (raw.get("boxscore") or {}).get("teams") or []
+        if len(box_teams) >= 2:
+            stats_by_side: dict[str, dict[str, str]] = {"away": {}, "home": {}}
+            for bt in box_teams:
+                side = bt.get("homeAway") or (
+                    "home" if normalize_abbr((bt.get("team") or {}).get("abbreviation")) == game_card.home.team_abbr else "away"
+                )
+                for st in bt.get("statistics") or []:
+                    name = st.get("name")
+                    if name:
+                        stats_by_side[side][name] = str(st.get("displayValue") or "0")
+
+            for key, (label_pt, label_en) in STAT_LABEL_MAP.items():
+                if key in stats_by_side["away"] or key in stats_by_side["home"]:
+                    team_stats.append(
+                        TeamStatRow(
+                            key=key,
+                            label=label_pt if is_pt else label_en,
+                            away_value=stats_by_side["away"].get(key, "0"),
+                            home_value=stats_by_side["home"].get(key, "0"),
+                        )
+                    )
+
+        # Leaders
+        leaders: list[GameLeader] = []
+        for team_block in raw.get("leaders") or []:
+            t_abbr = normalize_abbr((team_block.get("team") or {}).get("abbreviation"))
+            for cat in team_block.get("leaders") or []:
+                cat_label = str(cat.get("displayName") or cat.get("name") or "")
+                top = (cat.get("leaders") or [None])[0]
+                if not top:
+                    continue
+                athlete = top.get("athlete") or {}
+                leaders.append(
+                    GameLeader(
+                        category=cat_label,
+                        team_abbr=t_abbr,
+                        player_name=str(athlete.get("displayName") or ""),
+                        display_value=str(top.get("displayValue") or ""),
+                    )
+                )
+
+        # Scoring plays
+        scoring_plays: list[ScoringPlay] = []
+        for sp in raw.get("scoringPlays") or []:
+            sp_team = sp.get("team") or {}
+            sp_abbr = normalize_abbr(sp_team.get("abbreviation"))
+            meta = teams_by_abbr().get(sp_abbr)
+            scoring_plays.append(
+                ScoringPlay(
+                    period=int((sp.get("period") or {}).get("number") or 1),
+                    clock=str((sp.get("clock") or {}).get("displayValue") or ""),
+                    team_abbr=sp_abbr,
+                    team_logo=meta.logo_url if meta else sp_team.get("logo"),
+                    play_type=(sp.get("type") or {}).get("text"),
+                    text=str(sp.get("text") or ""),
+                    away_score=int(sp.get("awayScore") or 0),
+                    home_score=int(sp.get("homeScore") or 0),
+                )
+            )
+
+        detail = GameDetailResponse(
+            game=game_card,
+            linescores=linescores,
+            team_stats=team_stats,
+            leaders=leaders,
+            scoring_plays=scoring_plays,
+        )
+        cache_store.set("live" if game_card.status_state == "in" else "scoreboard", cache_key, detail)
+        return detail
+
+    async def get_teams(self) -> TeamListResponse:
+        cached = cache_store.get("teams", "all_teams")
+        if cached is not None:
+            return cached
+
+        base_teams = [t.model_copy() for t in load_teams_meta()]
+        records_map: dict[str, tuple[int, int, int, str]] = {}
+        try:
+            standings = await self.get_standings()
+            for div in standings.divisions:
+                for entry in div.teams:
+                    rec = f"{entry.wins}-{entry.losses}" + (f"-{entry.ties}" if entry.ties else "")
+                    records_map[entry.abbr] = (entry.wins, entry.losses, entry.ties, rec)
+        except Exception:
+            # Fallback seguro com metadados estáticos caso standings falhe
+            pass
+
+        enriched: list[TeamMeta] = []
+        for team in base_teams:
+            if team.abbr in records_map:
+                w, l, ties, rec = records_map[team.abbr]
+                enriched.append(team.model_copy(update={"wins": w, "losses": l, "ties": ties, "record": rec}))
+            else:
+                enriched.append(team)
+
+        response = TeamListResponse(teams=enriched)
+        cache_store.set("teams", "all_teams", response)
+        return response
+
+    async def get_team_detail(self, abbr: str, season: int | None = None) -> TeamDetailResponse | None:
+        norm = normalize_abbr(abbr)
+        meta = teams_by_abbr().get(norm)
+        if meta is None:
+            return None
+
+        cache_key = f"{norm}:{season or 'current'}"
+        cached = cache_store.get("teams", cache_key)
+        if cached is not None:
+            return cached
+
+        team_meta = meta.model_copy()
+        standing_summary: str | None = None
+        schedule: list[TeamScheduleItem] = []
+
+        try:
+            team_raw = await self._get_json(f"{SITE_API_BASE}/teams/{meta.espn_id}")
+            t_data = team_raw.get("team") or {}
+            standing_summary = t_data.get("standingSummary")
+            rec_items = ((t_data.get("record") or {}).get("items") or [])
+            if rec_items:
+                team_meta.record = rec_items[0].get("summary")
+        except Exception:
+            pass
+
+        try:
+            params = {"season": str(season)} if season else None
+            sched_raw = await self._get_json(f"{SITE_API_BASE}/teams/{meta.espn_id}/schedule", params=params)
+            for ev in sched_raw.get("events") or []:
+                comp = (ev.get("competitions") or [{}])[0]
+                competitors = comp.get("competitors") or []
+                me = next((c for c in competitors if normalize_abbr((c.get("team") or {}).get("abbreviation")) == norm), None)
+                opp = next((c for c in competitors if normalize_abbr((c.get("team") or {}).get("abbreviation")) != norm), None)
+                if not me or not opp:
+                    continue
+                opp_abbr = normalize_abbr((opp.get("team") or {}).get("abbreviation"))
+                opp_meta = teams_by_abbr().get(opp_abbr)
+                status_type = ((comp.get("status") or {}).get("type") or {})
+                state = status_type.get("state", "pre")
+                me_score = me.get("score", {}).get("value") if isinstance(me.get("score"), dict) else me.get("score")
+                opp_score = opp.get("score", {}).get("value") if isinstance(opp.get("score"), dict) else opp.get("score")
+                me_int = int(float(me_score)) if me_score is not None and str(me_score) != "" else None
+                opp_int = int(float(opp_score)) if opp_score is not None and str(opp_score) != "" else None
+                result_letter = None
+                if state == "post" and me_int is not None and opp_int is not None:
+                    if me_int > opp_int:
+                        result_letter = "W"
+                    elif me_int < opp_int:
+                        result_letter = "L"
+                    else:
+                        result_letter = "T"
+
+                schedule.append(
+                    TeamScheduleItem(
+                        game_id=str(ev.get("id", "")),
+                        week=int((ev.get("week") or {}).get("number") or 1),
+                        season_type=int((ev.get("seasonType") or {}).get("type") or 2),
+                        date_utc=str(ev.get("date") or ""),
+                        opponent_abbr=opp_abbr,
+                        opponent_name=opp_meta.name if opp_meta else ((opp.get("team") or {}).get("displayName") or opp_abbr),
+                        opponent_logo=opp_meta.logo_url if opp_meta else f"https://a.espncdn.com/i/teamlogos/nfl/500/{opp_abbr.lower()}.png",
+                        is_home=me.get("homeAway") == "home",
+                        status_state=state,
+                        status_detail=str(status_type.get("shortDetail") or status_type.get("description") or ""),
+                        team_score=me_int,
+                        opponent_score=opp_int,
+                        result=result_letter,
+                    )
+                )
+        except Exception:
+            pass
+
+        detail = TeamDetailResponse(team=team_meta, standing_summary=standing_summary, schedule=schedule)
+        cache_store.set("teams", cache_key, detail)
+        return detail
+
+    def _collect_standing_entries(self, node: dict[str, Any], out: list[dict[str, Any]]) -> None:
+        standings = node.get("standings") or {}
+        for entry in standings.get("entries") or []:
+            out.append(entry)
+        for child in node.get("children") or []:
+            self._collect_standing_entries(child, out)
+
+    async def get_standings(self, season: int | None = None) -> StandingsResponse:
+        cache_key = f"standings:{season or 'current'}"
+        cached = cache_store.get("standings", cache_key)
+        if cached is not None:
+            return cached
+
+        params = {"season": str(season)} if season else None
+        raw = await self._get_json(STANDINGS_API_URL, params=params)
+
+        entries: list[dict[str, Any]] = []
+        self._collect_standing_entries(raw, entries)
+
+        grouped: dict[tuple[str, str], list[StandingsTeamEntry]] = {}
+        seen_abbrs: set[str] = set()
+
+        for entry in entries:
+            team_raw = entry.get("team") or {}
+            abbr = normalize_abbr(team_raw.get("abbreviation"))
+            if abbr in seen_abbrs:
+                continue
+            seen_abbrs.add(abbr)
+            meta = teams_by_abbr().get(abbr)
+            if not meta:
+                continue
+
+            stats_map: dict[str, Any] = {}
+            for st in entry.get("stats") or []:
+                name = st.get("name")
+                if name:
+                    stats_map[name] = st
+
+            def _int_stat(key: str) -> int:
+                val = (stats_map.get(key) or {}).get("value")
+                return int(round(float(val))) if val is not None else 0
+
+            def _float_stat(key: str) -> float:
+                val = (stats_map.get(key) or {}).get("value")
+                return round(float(val), 3) if val is not None else 0.0
+
+            seed_val = (stats_map.get("playoffSeed") or {}).get("value")
+            streak_val = (stats_map.get("streak") or {}).get("displayValue")
+
+            team_entry = StandingsTeamEntry(
+                abbr=abbr,
+                name=meta.name,
+                logo_url=meta.logo_url,
+                wins=_int_stat("wins"),
+                losses=_int_stat("losses"),
+                ties=_int_stat("ties"),
+                win_pct=_float_stat("winPercent"),
+                points_for=_int_stat("pointsFor"),
+                points_against=_int_stat("pointsAgainst"),
+                point_diff=_int_stat("differential"),
+                streak=str(streak_val) if streak_val else None,
+                playoff_seed=int(seed_val) if seed_val is not None else None,
+            )
+            grouped.setdefault((meta.conference, meta.division), []).append(team_entry)
+
+        order = [
+            ("AFC", "East"),
+            ("AFC", "North"),
+            ("AFC", "South"),
+            ("AFC", "West"),
+            ("NFC", "East"),
+            ("NFC", "North"),
+            ("NFC", "South"),
+            ("NFC", "West"),
+        ]
+        divisions: list[StandingsDivision] = []
+        for conf, div in order:
+            div_teams = grouped.get((conf, div), [])
+            div_teams.sort(key=lambda t: (-t.win_pct, -t.wins, -t.point_diff))
+            divisions.append(StandingsDivision(conference=conf, division=div, teams=div_teams))
+
+        resolved_season = int(season or ((raw.get("seasons") or [{}])[0].get("year") if raw.get("seasons") else 2026) or 2026)
+        response = StandingsResponse(season=resolved_season, divisions=divisions)
+        cache_store.set("standings", cache_key, response)
+        return response
+
+    def _parse_news_articles(self, raw: dict[str, Any], language: str) -> list[NewsItem]:
+        items: list[NewsItem] = []
+        for idx, art in enumerate(raw.get("articles") or []):
+            links = art.get("links") or {}
+            web_url = ((links.get("web") or {}).get("href")) or ((links.get("mobile") or {}).get("href")) or "https://www.espn.com/nfl/"
+            images = art.get("images") or []
+            image_url = images[0].get("url") if images else None
+
+            team_abbrs: list[str] = []
+            for cat in art.get("categories") or []:
+                if cat.get("type") == "team":
+                    tid = str(cat.get("teamId") or ((cat.get("team") or {}).get("id") or ""))
+                    meta = teams_by_id().get(tid)
+                    if meta and meta.abbr not in team_abbrs:
+                        team_abbrs.append(meta.abbr)
+
+            raw_id = str(art.get("dataSourceIdentifier") or art.get("id") or f"espn-{language}-{idx}")
+            items.append(
+                NewsItem(
+                    id=raw_id,
+                    title=str(art.get("headline") or ""),
+                    description=str(art.get("description") or ""),
+                    url=str(web_url),
+                    image_url=image_url,
+                    published_at=str(art.get("published") or ""),
+                    source="ESPN Brasil" if language == "pt" else "ESPN",
+                    language=language,
+                    team_abbrs=team_abbrs,
+                )
+            )
+        return items
+
+    async def get_news(
+        self,
+        lang: str = "pt-BR",
+        team: str | None = None,
+        limit: int = 20,
+        include_en: bool = True,
+    ) -> NewsResponse:
+        is_pt = lang.lower().startswith("pt")
+        norm_team = normalize_abbr(team) if team else None
+        cache_key = f"news:{lang}:{norm_team}:{limit}:{include_en}"
+        cached = cache_store.get("news", cache_key)
+        if cached is not None:
+            return cached
+
+        team_meta = teams_by_abbr().get(norm_team) if norm_team else None
+        base_params: dict[str, Any] = {"limit": str(min(limit, 50))}
+        if team_meta:
+            base_params["team"] = team_meta.espn_id
+
+        collected: list[NewsItem] = []
+        seen_keys: set[str] = set()
+
+        if is_pt:
+            try:
+                pt_params = {**base_params, "lang": "pt", "region": "br"}
+                pt_raw = await self._get_json(f"{SITE_API_BASE}/news", params=pt_params)
+                for item in self._parse_news_articles(pt_raw, language="pt"):
+                    dedupe = item.url or item.title
+                    if dedupe not in seen_keys:
+                        seen_keys.add(dedupe)
+                        if team_meta and team_meta.abbr not in item.team_abbrs:
+                            item.team_abbrs.append(team_meta.abbr)
+                        collected.append(item)
+            except Exception:
+                pass
+
+        if not is_pt or (include_en and len(collected) < limit):
+            try:
+                en_params = {**base_params, "lang": "en", "region": "us"}
+                en_raw = await self._get_json(f"{SITE_API_BASE}/news", params=en_params)
+                for item in self._parse_news_articles(en_raw, language="en"):
+                    dedupe = item.url or item.title
+                    if dedupe not in seen_keys:
+                        seen_keys.add(dedupe)
+                        if team_meta and team_meta.abbr not in item.team_abbrs:
+                            item.team_abbrs.append(team_meta.abbr)
+                        collected.append(item)
+            except Exception:
+                pass
+
+        collected.sort(key=lambda x: x.published_at, reverse=True)
+        response = NewsResponse(items=collected[:limit])
+        cache_store.set("news", cache_key, response)
+        return response

@@ -1,0 +1,38 @@
+{
+  "providers": {
+    "dazn_gamepass": {
+      "id": "dazn_gamepass",
+      "name": "NFL Game Pass (DAZN)",
+      "type": "streaming",
+      "url": "https://www.dazn.com/en-BR/sport/Sport:nfl-game-pass",
+      "note_pt": "Todos os jogos ao vivo e sob demanda",
+      "note_en": "Every game live and on-demand in Brazil"
+    },
+    "espn_disney": {
+      "id": "espn_disney",
+      "name": "ESPN / Disney+",
+      "type": "tv_streaming",
+      "url": "https://www.disneyplus.com",
+      "note_pt": "Horário nobre (TNF, SNF, MNF) e jogos selecionados",
+      "note_en": "Primetime (TNF, SNF, MNF) and selected Sunday games"
+    },
+    "sportv_getv": {
+      "id": "sportv_getv",
+      "name": "SporTV / ge TV",
+      "type": "tv_streaming",
+      "url": "https://ge.globo.com/futebol-americano/nfl/",
+      "note_pt": "Jogos selecionados da rodada no pacote Globo",
+      "note_en": "Selected weekly games via Globo/SporTV"
+    },
+    "cazetv": {
+      "id": "cazetv",
+      "name": "CazéTV (YouTube)",
+      "type": "free",
+      "url": "https://www.youtube.com/@CazeTV",
+      "note_pt": "Jogos internacionais e transmissões especiais gratuitas",
+      "note_en": "International & special free YouTube broadcasts"
+    }
+  },
+  "primetime_us_networks": ["ESPN", "ABC", "NBC", "PRIME VIDEO", "AMAZON PRIME VIDEO", "NFL NET", "NFL NETWORK", "PEACOCK", "NETFLIX"],
+  "game_overrides": {}
+}

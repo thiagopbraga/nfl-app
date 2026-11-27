@@ -35,6 +35,18 @@ Aplicativo web responsivo e PWA para acompanhar **jogos da NFL**, **histórico d
 
 ### 1. Backend (FastAPI)
 
+Usando `uv` (recomendado no WSL/Linux):
+
+```bash
+cd backend
+uv venv .venv --python python3
+uv pip install --python .venv/bin/python -r requirements.txt
+cp .env.example .env
+.venv/bin/uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
+```
+
+Alternativa padrão com `venv` + `pip` (requer `python3-venv` instalado):
+
 ```bash
 cd backend
 python3 -m venv .venv
