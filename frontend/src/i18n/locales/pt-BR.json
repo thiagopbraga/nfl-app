@@ -1,0 +1,99 @@
+{
+  "app": {
+    "name": "Gridiron Hub",
+    "tagline": "NFL Brasil & EUA"
+  },
+  "nav": {
+    "home": "Início",
+    "games": "Jogos",
+    "teams": "Times",
+    "news": "Notícias"
+  },
+  "header": {
+    "spoilerFree": "Sem Spoilers",
+    "spoilerActive": "Sem Spoilers Ativo",
+    "region": "Onde Assistir",
+    "selectTeam": "Escolher Time",
+    "myTeam": "Meu Time"
+  },
+  "teamModal": {
+    "title": "Escolha seu Time Favorito",
+    "subtitle": "O tema do aplicativo e o seu feed serão personalizados com as cores da franquia.",
+    "searchPlaceholder": "Buscar por time ou cidade...",
+    "all": "Todos",
+    "removeFavorite": "Remover favorito",
+    "close": "Fechar"
+  },
+  "home": {
+    "welcomeTitle": "Personalize seu Gridiron Hub",
+    "welcomeBody": "Selecione seu time favorito da NFL para ativar o tema dinâmico, acompanhar o próximo jogo, onde assistir e notícias filtradas.",
+    "chooseTeamCta": "Selecionar Time Favorito",
+    "myTeamHeader": "Painel do Meu Time",
+    "nextGame": "Próximo Jogo",
+    "liveNow": "Jogando Agora",
+    "lastResult": "Último Resultado",
+    "noUpcomingGame": "Sem jogos programados nesta semana (Bye Week ou fim de temporada).",
+    "weekGames": "Jogos da Semana",
+    "viewAllGames": "Ver todos os jogos",
+    "latestNews": "Últimas Notícias",
+    "viewAllNews": "Ver todas as notícias",
+    "tabAll": "Todas",
+    "tabMyTeam": "Meu Time",
+    "noTeamNews": "Nenhuma notícia específica para seu time encontrada agora."
+  },
+  "games": {
+    "title": "Central de Jogos",
+    "subtitle": "Placares, horários no seu fuso e onde assistir cada partida.",
+    "season": "Temporada",
+    "seasonType": "Fase",
+    "week": "Semana",
+    "searchTeam": "Filtrar por time...",
+    "preseason": "Pré-temporada",
+    "regular": "Temporada Regular",
+    "postseason": "Playoffs",
+    "live": "AO VIVO",
+    "final": "Finalizado",
+    "scheduled": "Agendado",
+    "whereToWatch": "Onde assistir",
+    "noGames": "Nenhum jogo encontrado para os filtros selecionados.",
+    "spoilerHidden": "Placar oculto",
+    "revealScore": "Revelar",
+    "autoRefreshNote": "Atualização automática a cada 45s para jogos ao vivo"
+  },
+  "gameDetail": {
+    "back": "Voltar para Jogos",
+    "linescore": "Placar por Quarto",
+    "team": "Time",
+    "total": "T",
+    "whereToWatchTitle": "Onde Assistir esta Partida",
+    "regionLabel": "Região selecionada",
+    "teamStats": "Estatísticas dos Times",
+    "leaders": "Líderes da Partida",
+    "scoringPlays": "Jogadas de Pontuação",
+    "noStatsYet": "Estatísticas disponíveis após o início da partida.",
+    "noScoringPlays": "Nenhuma pontuação registrada ainda.",
+    "venue": "Estádio"
+  },
+  "teams": {
+    "title": "Franquias da NFL",
+    "subtitle": "Todas as 32 equipes divididas por conferência e divisão. Clique na estrela para favoritar.",
+    "searchPlaceholder": "Buscar time, cidade ou sigla...",
+    "favorite": "Favorito",
+    "setFavorite": "Favoritar",
+    "comingSoon": "Elenco, lesões e calendário .ics completo na próxima entrega."
+  },
+  "news": {
+    "title": "Notícias da NFL",
+    "subtitle": "Cobertura em português e destaques da liga.",
+    "filterAll": "Toda a NFL",
+    "filterFavorite": "Meu Time",
+    "includeEnglish": "Incluir fontes em inglês (EN)",
+    "readMore": "Ler matéria",
+    "empty": "Nenhuma notícia disponível com os filtros atuais."
+  },
+  "common": {
+    "loading": "Carregando dados da NFL...",
+    "error": "Não foi possível carregar os dados agora.",
+    "retry": "Tentar novamente"
+  }
+}

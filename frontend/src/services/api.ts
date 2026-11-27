@@ -1,0 +1,70 @@
+import type {
+  GameDetailResponse,
+  NewsResponse,
+  RegionCode,
+  ScoreboardResponse,
+  TeamDetailResponse,
+  TeamListResponse,
+} from "../types/nfl";
+
+const API_BASE = "/api/v1";
+
+async function fetchJson<T>(path: string, params?: Record<string, string | number | boolean | undefined>): Promise<T> {
+  const url = new URL(`${API_BASE}${path}`, window.location.origin);
+  if (params) {
+    for (const [key, value] of Object.entries(params)) {
+      if (value !== undefined && value !== null && value !== "") {
+        url.searchParams.set(key, String(value));
+      }
+    }
+  }
+  const response = await fetch(url.toString());
+  if (!response.ok) {
+    throw new Error(`API error (${response.status})`);
+  }
+  return response.json() as Promise<T>;
+}
+
+export function fetchGames(params: {
+  season?: number;
+  season_type?: number;
+  week?: number;
+  region: RegionCode;
+  lang: string;
+  team?: string;
+}): Promise<ScoreboardResponse> {
+  return fetchJson<ScoreboardResponse>("/games", params);
+}
+
+export function fetchGameDetail(
+  gameId: string,
+  region: RegionCode,
+  lang: string
+): Promise<GameDetailResponse> {
+  return fetchJson<GameDetailResponse>(`/games/${encodeURIComponent(gameId)}`, {
+    region,
+    lang,
+  });
+}
+
+export function fetchTeams(): Promise<TeamListResponse> {
+  return fetchJson<TeamListResponse>("/teams");
+}
+
+export function fetchTeamDetail(abbr: string, season?: number): Promise<TeamDetailResponse> {
+  return fetchJson<TeamDetailResponse>(`/teams/${encodeURIComponent(abbr)}`, { season });
+}
+
+export function fetchNews(params: {
+  lang: string;
+  team?: string | null;
+  limit?: number;
+  include_en?: boolean;
+}): Promise<NewsResponse> {
+  return fetchJson<NewsResponse>("/news", {
+    lang: params.lang,
+    team: params.team ?? undefined,
+    limit: params.limit ?? 20,
+    include_en: params.include_en ?? true,
+  });
+}

@@ -1,0 +1,36 @@
+@import "tailwindcss";
+
+:root {
+  --team-primary: #2563eb;
+  --team-secondary: #1e40af;
+  --team-accent: #38bdf8;
+  --team-contrast: #ffffff;
+  --team-surface-tint: rgba(37, 99, 235, 0.14);
+}
+
+@layer base {
+  body {
+    background-color: #090d16;
+    color: #f1f5f9;
+    font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+@keyframes livePulse {
+  0%, 100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.45;
+    transform: scale(0.85);
+  }
+}
+
+.animate-live-dot {
+  animation: livePulse 1.6s ease-in-out infinite;
+}

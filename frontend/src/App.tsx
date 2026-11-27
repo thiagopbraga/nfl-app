@@ -1,0 +1,41 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
+import { Layout } from "./components/Layout";
+import { TeamThemeProvider } from "./components/TeamThemeProvider";
+import { GameDetailPage } from "./features/games/GameDetailPage";
+import { GamesPage } from "./features/games/GamesPage";
+import { HomePage } from "./features/home/HomePage";
+import { NewsPage } from "./features/news/NewsPage";
+import { TeamsPage } from "./features/teams/TeamsPage";
+
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      retry: 1,
+      staleTime: 30_000,
+    },
+  },
+});
+
+export function App() {
+  return (
+    <QueryClientProvider client={queryClient}>
+      <TeamThemeProvider>
+        <BrowserRouter>
+          <Layout>
+            <Routes>
+              <Route path="/" element={<HomePage />} />
+              <Route path="/games" element={<GamesPage />} />
+              <Route path="/games/:gameId" element={<GameDetailPage />} />
+              <Route path="/teams" element={<TeamsPage />} />
+              <Route path="/news" element={<NewsPage />} />
+              <Route path="*" element={<Navigate to="/" replace />} />
+            </Routes>
+          </Layout>
+        </BrowserRouter>
+      </TeamThemeProvider>
+    </QueryClientProvider>
+  );
+}
+
+export default App;

@@ -1,0 +1,99 @@
+{
+  "app": {
+    "name": "Gridiron Hub",
+    "tagline": "NFL Brazil & US"
+  },
+  "nav": {
+    "home": "Home",
+    "games": "Games",
+    "teams": "Teams",
+    "news": "News"
+  },
+  "header": {
+    "spoilerFree": "Spoiler-Free",
+    "spoilerActive": "Spoiler-Free On",
+    "region": "Where to Watch",
+    "selectTeam": "Pick Team",
+    "myTeam": "My Team"
+  },
+  "teamModal": {
+    "title": "Choose Your Favorite Team",
+    "subtitle": "The app theme and your dashboard will adapt to your franchise colors.",
+    "searchPlaceholder": "Search team or city...",
+    "all": "All",
+    "removeFavorite": "Remove favorite",
+    "close": "Close"
+  },
+  "home": {
+    "welcomeTitle": "Customize Your Gridiron Hub",
+    "welcomeBody": "Pick your favorite NFL franchise to activate dynamic team theming, follow your next matchup, where to watch, and team news.",
+    "chooseTeamCta": "Select Favorite Team",
+    "myTeamHeader": "My Team Hub",
+    "nextGame": "Next Matchup",
+    "liveNow": "Playing Now",
+    "lastResult": "Latest Result",
+    "noUpcomingGame": "No game scheduled this week (Bye Week or offseason).",
+    "weekGames": "This Week's Games",
+    "viewAllGames": "View all games",
+    "latestNews": "Latest News",
+    "viewAllNews": "View all news",
+    "tabAll": "All NFL",
+    "tabMyTeam": "My Team",
+    "noTeamNews": "No team-specific news found right now."
+  },
+  "games": {
+    "title": "Game Center",
+    "subtitle": "Scores, kickoffs in your local timezone, and where to watch.",
+    "season": "Season",
+    "seasonType": "Stage",
+    "week": "Week",
+    "searchTeam": "Filter by team...",
+    "preseason": "Preseason",
+    "regular": "Regular Season",
+    "postseason": "Playoffs",
+    "live": "LIVE",
+    "final": "Final",
+    "scheduled": "Scheduled",
+    "whereToWatch": "Where to watch",
+    "noGames": "No games found for the selected filters.",
+    "spoilerHidden": "Score hidden",
+    "revealScore": "Reveal",
+    "autoRefreshNote": "Auto-refreshing every 45s while games are live"
+  },
+  "gameDetail": {
+    "back": "Back to Games",
+    "linescore": "Quarter-by-Quarter",
+    "team": "Team",
+    "total": "T",
+    "whereToWatchTitle": "Where to Watch This Game",
+    "regionLabel": "Selected region",
+    "teamStats": "Team Comparison",
+    "leaders": "Game Leaders",
+    "scoringPlays": "Scoring Plays",
+    "noStatsYet": "Stats will appear once the game kicks off.",
+    "noScoringPlays": "No scoring plays recorded yet.",
+    "venue": "Venue"
+  },
+  "teams": {
+    "title": "NFL Franchises",
+    "subtitle": "All 32 teams organized by conference and division. Click the star to favorite.",
+    "searchPlaceholder": "Search team, city, or abbr...",
+    "favorite": "Favorite",
+    "setFavorite": "Favorite",
+    "comingSoon": "Full roster, injury report, and .ics calendar export coming in the next milestone."
+  },
+  "news": {
+    "title": "NFL News",
+    "subtitle": "Latest league headlines and team coverage.",
+    "filterAll": "All NFL",
+    "filterFavorite": "My Team",
+    "includeEnglish": "Include English sources (EN)",
+    "readMore": "Read article",
+    "empty": "No news items available for the current filters."
+  },
+  "common": {
+    "loading": "Loading NFL data...",
+    "error": "Unable to load data right now.",
+    "retry": "Try again"
+  }
+}

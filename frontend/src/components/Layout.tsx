@@ -1,0 +1,189 @@
+import { useQuery } from "@tanstack/react-query";
+import { CalendarDays, Eye, EyeOff, Globe, Home, Newspaper, Shield, Star } from "lucide-react";
+import { useState, type ReactNode } from "react";
+import { useTranslation } from "react-i18next";
+import { NavLink } from "react-router-dom";
+import { fetchTeams } from "../services/api";
+import { usePreferencesStore } from "../store/usePreferencesStore";
+import { TeamSelectorModal } from "./TeamSelectorModal";
+
+export function Layout({ children }: { children: ReactNode }) {
+  const { t, i18n } = useTranslation();
+  const [teamModalOpen, setTeamModalOpen] = useState(false);
+
+  const favoriteTeam = usePreferencesStore((s) => s.favoriteTeam);
+  const region = usePreferencesStore((s) => s.region);
+  const setRegion = usePreferencesStore((s) => s.setRegion);
+  const spoilerFree = usePreferencesStore((s) => s.spoilerFree);
+  const toggleSpoilerFree = usePreferencesStore((s) => s.toggleSpoilerFree);
+
+  const { data: teamsData } = useQuery({
+    queryKey: ["teams"],
+    queryFn: fetchTeams,
+    staleTime: 1000 * 60 * 30,
+  });
+
+  const favTeamMeta = teamsData?.teams.find((team) => team.abbr === favoriteTeam) ?? null;
+
+  const isPt = i18n.language.toLowerCase().startsWith("pt");
+  const toggleLanguage = () => {
+    i18n.changeLanguage(isPt ? "en-US" : "pt-BR");
+  };
+
+  const navItems = [
+    { to: "/", label: t("nav.home"), icon: Home },
+    { to: "/games", label: t("nav.games"), icon: CalendarDays },
+    { to: "/teams", label: t("nav.teams"), icon: Shield },
+    { to: "/news", label: t("nav.news"), icon: Newspaper },
+  ];
+
+  return (
+    <div className="min-h-screen bg-[#090d16] pb-20 text-slate-100 md:pb-8">
+      {/* Top Navbar */}
+      <header className="sticky top-0 z-40 border-b border-slate-800/90 bg-[#090d16]/90 backdrop-blur-md">
+        <div
+          className="h-1 w-full transition-colors duration-300"
+          style={{
+            background:
+              "linear-gradient(90deg, var(--team-primary), var(--team-accent), var(--team-secondary))",
+          }}
+        />
+        <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-3">
+          {/* Brand + Desktop Nav */}
+          <div className="flex items-center gap-6">
+            <NavLink to="/" className="flex items-center gap-2.5">
+              <img src="/icons/icon.svg" alt="Gridiron Hub" className="h-8 w-8 rounded-lg" />
+              <div>
+                <div className="text-sm font-extrabold tracking-tight text-white sm:text-base">
+                  {t("app.name")}
+                </div>
+                <div className="hidden text-[10px] font-medium uppercase tracking-wider text-slate-400 sm:block">
+                  {t("app.tagline")}
+                </div>
+              </div>
+            </NavLink>
+
+            <nav className="hidden items-center gap-1 md:flex">
+              {navItems.map(({ to, label, icon: Icon }) => (
+                <NavLink
+                  key={to}
+                  to={to}
+                  end={to === "/"}
+                  className={({ isActive }) =>
+                    `inline-flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold transition ${
+                      isActive
+                        ? "bg-[var(--team-surface-tint)] text-white ring-1 ring-[var(--team-accent)]/50"
+                        : "text-slate-400 hover:bg-slate-800/70 hover:text-white"
+                    }`
+                  }
+                >
+                  <Icon className="h-4 w-4" />
+                  {label}
+                </NavLink>
+              ))}
+            </nav>
+          </div>
+
+          {/* Utility Controls */}
+          <div className="flex items-center gap-2">
+            {/* Spoiler-Free Toggle */}
+            <button
+              type="button"
+              onClick={toggleSpoilerFree}
+              title={spoilerFree ? t("header.spoilerActive") : t("header.spoilerFree")}
+              className={`inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-xs font-semibold transition ${
+                spoilerFree
+                  ? "border-amber-500/60 bg-amber-500/15 text-amber-300"
+                  : "border-slate-700 bg-slate-900 text-slate-300 hover:border-slate-500"
+              }`}
+            >
+              {spoilerFree ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
+              <span className="hidden sm:inline">
+                {spoilerFree ? t("header.spoilerActive") : t("header.spoilerFree")}
+              </span>
+            </button>
+
+            {/* Region Selector (BR / US) */}
+            <div
+              className="flex rounded-xl border border-slate-700 bg-slate-900 p-0.5 text-xs font-bold"
+              title={t("header.region")}
+            >
+              {(["BR", "US"] as const).map((code) => (
+                <button
+                  key={code}
+                  type="button"
+                  onClick={() => setRegion(code)}
+                  className={`rounded-lg px-2 py-1 transition ${
+                    region === code
+                      ? "bg-slate-700 text-white"
+                      : "text-slate-400 hover:text-white"
+                  }`}
+                >
+                  {code}
+                </button>
+              ))}
+            </div>
+
+            {/* Language Switch */}
+            <button
+              type="button"
+              onClick={toggleLanguage}
+              className="inline-flex items-center gap-1 rounded-xl border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-xs font-bold text-slate-200 transition hover:border-slate-500"
+              title="PT-BR / EN-US"
+            >
+              <Globe className="h-3.5 w-3.5 text-slate-400" />
+              {isPt ? "PT" : "EN"}
+            </button>
+
+            {/* Favorite Team Picker */}
+            <button
+              type="button"
+              onClick={() => setTeamModalOpen(true)}
+              className="inline-flex items-center gap-2 rounded-xl border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-xs font-semibold text-white transition hover:border-[var(--team-accent)]"
+            >
+              {favTeamMeta ? (
+                <>
+                  <img
+                    src={favTeamMeta.logo_url}
+                    alt={favTeamMeta.abbr}
+                    className="h-5 w-5 object-contain"
+                  />
+                  <span className="hidden sm:inline">{favTeamMeta.abbr}</span>
+                </>
+              ) : (
+                <>
+                  <Star className="h-4 w-4 text-amber-400" />
+                  <span className="hidden sm:inline">{t("header.selectTeam")}</span>
+                </>
+              )}
+            </button>
+          </div>
+        </div>
+      </header>
+
+      {/* Main Content */}
+      <main className="mx-auto max-w-7xl px-4 py-6">{children}</main>
+
+      {/* Mobile Bottom Nav */}
+      <nav className="fixed right-0 bottom-0 left-0 z-40 grid grid-cols-4 border-t border-slate-800 bg-[#090d16]/95 backdrop-blur-md md:hidden">
+        {navItems.map(({ to, label, icon: Icon }) => (
+          <NavLink
+            key={to}
+            to={to}
+            end={to === "/"}
+            className={({ isActive }) =>
+              `flex flex-col items-center gap-1 py-2.5 text-[11px] font-semibold transition ${
+                isActive ? "text-[var(--team-accent)]" : "text-slate-400"
+              }`
+            }
+          >
+            <Icon className="h-4 w-4" />
+            <span>{label}</span>
+          </NavLink>
+        ))}
+      </nav>
+
+      <TeamSelectorModal isOpen={teamModalOpen} onClose={() => setTeamModalOpen(false)} />
+    </div>
+  );
+}
