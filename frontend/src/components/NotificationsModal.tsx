@@ -1,7 +1,13 @@
-import { Bell, CheckCircle2, X } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
+import { Bell, CheckCircle2, Radio, X } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { fetchVapidPublicKey, subscribePush } from "../services/api";
+import {
+  fetchPushStatus,
+  fetchVapidPublicKey,
+  subscribePush,
+  updatePushPreferences,
+} from "../services/api";
 import { usePreferencesStore } from "../store/usePreferencesStore";
 
 interface NotificationsModalProps {
@@ -29,7 +35,33 @@ export function NotificationsModal({ isOpen, onClose }: NotificationsModalProps)
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
+  const { data: pushStatus } = useQuery({
+    queryKey: ["pushStatus"],
+    queryFn: fetchPushStatus,
+    enabled: isOpen,
+  });
+
   if (!isOpen) return null;
+
+  const syncExistingSubscription = async (nextPrefs: typeof prefs) => {
+    if (!("serviceWorker" in navigator)) return;
+    try {
+      const reg = await navigator.serviceWorker.ready;
+      const existing = await reg.pushManager.getSubscription();
+      if (existing?.endpoint) {
+        await updatePushPreferences({
+          endpoint: existing.endpoint,
+          favorite_team: favoriteTeam,
+          locale: i18n.language,
+          notify_kickoff: nextPrefs.kickoff,
+          notify_news: nextPrefs.news,
+          notify_final: nextPrefs.finalScore,
+        });
+      }
+    } catch {
+      // Sem assinatura push ativa
+    }
+  };
 
   const handleEnableNotifications = async () => {
     setBusy(true);
@@ -51,10 +83,13 @@ export function NotificationsModal({ isOpen, onClose }: NotificationsModalProps)
         const vapid = await fetchVapidPublicKey();
         if (vapid.configured && vapid.public_key && "serviceWorker" in navigator) {
           const reg = await navigator.serviceWorker.ready;
-          const sub = await reg.pushManager.subscribe({
-            userVisibleOnly: true,
-            applicationServerKey: urlBase64ToUint8Array(vapid.public_key) as BufferSource,
-          });
+          const existing = await reg.pushManager.getSubscription();
+          const sub =
+            existing ??
+            (await reg.pushManager.subscribe({
+              userVisibleOnly: true,
+              applicationServerKey: urlBase64ToUint8Array(vapid.public_key) as BufferSource,
+            }));
           const json = sub.toJSON();
           if (json.endpoint && json.keys?.p256dh && json.keys?.auth) {
             await subscribePush({
@@ -112,6 +147,20 @@ export function NotificationsModal({ isOpen, onClose }: NotificationsModalProps)
           </button>
         </div>
 
+        {pushStatus && (
+          <div className="mt-3 flex items-center justify-between rounded-xl border border-slate-800 bg-slate-950/70 px-3 py-2 text-[11px]">
+            <span className="inline-flex items-center gap-1.5 text-slate-300">
+              <Radio className="h-3.5 w-3.5 text-[var(--team-accent)]" />
+              {pushStatus.vapid_configured
+                ? t("notifications.workerVapidActive")
+                : t("notifications.workerLocalMode")}
+            </span>
+            <span className="text-slate-500">
+              {pushStatus.scheduler_enabled ? "Auto 5m" : "Manual"}
+            </span>
+          </div>
+        )}
+
         <div className="my-4 space-y-3 text-sm">
           {(
             [
@@ -128,7 +177,11 @@ export function NotificationsModal({ isOpen, onClose }: NotificationsModalProps)
               <input
                 type="checkbox"
                 checked={prefs[key]}
-                onChange={(e) => updatePrefs({ [key]: e.target.checked })}
+                onChange={(e) => {
+                  const next = { ...prefs, [key]: e.target.checked };
+                  updatePrefs({ [key]: e.target.checked });
+                  syncExistingSubscription(next);
+                }}
                 className="h-4 w-4 accent-[var(--team-primary)]"
               />
             </label>

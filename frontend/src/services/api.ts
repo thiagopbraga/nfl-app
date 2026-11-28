@@ -10,6 +10,7 @@ import type {
   NewsResponse,
   PickItem,
   PlayoffPictureResponse,
+  PushStatusResponse,
   PushVapidKeyResponse,
   RegionCode,
   ScoreboardResponse,
@@ -149,6 +150,28 @@ export function fetchGlossary(params: {
 
 export function fetchVapidPublicKey(): Promise<PushVapidKeyResponse> {
   return fetchJson<PushVapidKeyResponse>("/push/vapid-public-key");
+}
+
+export function fetchPushStatus(): Promise<PushStatusResponse> {
+  return fetchJson<PushStatusResponse>("/push/status");
+}
+
+export async function updatePushPreferences(payload: {
+  endpoint: string;
+  favorite_team?: string | null;
+  locale?: string;
+  notify_kickoff?: boolean;
+  notify_news?: boolean;
+  notify_final?: boolean;
+}): Promise<void> {
+  const response = await fetch(`${API_BASE}/push/preferences`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  if (!response.ok) {
+    throw new Error(`Push preferences error (${response.status})`);
+  }
 }
 
 export async function subscribePush(payload: {

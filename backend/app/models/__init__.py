@@ -6,6 +6,7 @@ from app.models.entities import (
     NewsTranslationCache,
     PickemLeague,
     PushSubscription,
+    SentAlertLog,
     User,
     UserPick,
 )
@@ -14,6 +15,7 @@ __all__ = [
     "NewsTranslationCache",
     "HistoricalGame",
     "PushSubscription",
+    "SentAlertLog",
     "User",
     "UserPick",
     "PickemLeague",

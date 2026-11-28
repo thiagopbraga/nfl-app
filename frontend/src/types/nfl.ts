@@ -346,6 +346,13 @@ export interface PushVapidKeyResponse {
   public_key: string | null;
 }
 
+export interface PushStatusResponse {
+  scheduler_enabled: boolean;
+  vapid_configured: boolean;
+  subscriptions_count: number;
+  recent_alerts_count: number;
+}
+
 export interface UserProfile {
   id: number;
   email: string;

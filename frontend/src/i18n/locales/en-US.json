@@ -217,7 +217,9 @@
     "enabledSuccess": "Browser notifications enabled!",
     "enableFirst": "Enable notifications first before testing.",
     "testBody": "Alerts are active for {{team}} on Gridiron Hub!",
-    "testSent": "Test notification sent!"
+    "testSent": "Test notification sent!",
+    "workerVapidActive": "Web Push VAPID worker active",
+    "workerLocalMode": "Local mode (set VAPID keys in .env for background push)"
   },
   "common": {
     "loading": "Loading NFL data...",

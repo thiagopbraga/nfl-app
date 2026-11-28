@@ -217,7 +217,9 @@
     "enabledSuccess": "Notificações ativadas neste navegador!",
     "enableFirst": "Ative as notificações primeiro para testar.",
     "testBody": "Alertas ativos para {{team}} no Gridiron Hub!",
-    "testSent": "Notificação de teste enviada!"
+    "testSent": "Notificação de teste enviada!",
+    "workerVapidActive": "Worker Web Push VAPID ativo",
+    "workerLocalMode": "Modo local (configure VAPID no .env para push fechado)"
   },
   "common": {
     "loading": "Carregando dados da NFL...",

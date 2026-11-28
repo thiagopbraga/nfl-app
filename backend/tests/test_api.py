@@ -11,17 +11,19 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_asyn
 from app.api.v1 import games as games_router
 from app.api.v1 import news as news_router
 from app.api.v1 import pickem as pickem_router
+from app.api.v1 import push as push_router
 from app.api.v1 import standings as standings_router
 from app.api.v1 import teams as teams_router
 from app.core.cache import cache_store
 from app.core.database import Base
 from app.main import app
-from app.models.entities import HistoricalGame
+from app.models.entities import HistoricalGame, PushSubscription
 from app.schemas.nfl import StandingsDivision, StandingsResponse, StandingsTeamEntry, TranslateNewsRequest
 from app.services.broadcast_service import resolve_broadcasts
 from app.services.espn_client import ESPNClient, load_teams_meta
 from app.services.nflverse_service import get_head_to_head, get_super_bowls, normalize_historical_abbr
 from app.services.playoff_service import build_playoff_picture
+from app.services.push_worker import check_and_dispatch_alerts
 from app.services.rss_service import parse_rss_content
 from app.services.translator_service import translate_news_article
 
@@ -630,3 +632,46 @@ def test_auth_and_social_pickem_leagues() -> None:
         assert entries[1]["display_name"] == "Bob"
         assert entries[1]["wrong"] == 1
     app.dependency_overrides.clear()
+
+
+@pytest.mark.asyncio
+async def test_push_worker_deduplication_and_status() -> None:
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    async with engine.begin() as conn:
+        await conn.run_sync(Base.metadata.create_all)
+    session_factory = async_sessionmaker(bind=engine, class_=AsyncSession, expire_on_commit=False)
+
+    async with session_factory() as db:
+        db.add(
+            PushSubscription(
+                endpoint="https://push.example.com/worker-1",
+                p256dh="p256",
+                auth="auth",
+                favorite_team="KC",
+                locale="pt-BR",
+                notify_kickoff=True,
+                notify_news=True,
+                notify_final=True,
+            )
+        )
+        await db.commit()
+
+    cache_store.clear()
+    first = await check_and_dispatch_alerts(db_factory=session_factory, espn_client=_mock_espn_client())
+    second = await check_and_dispatch_alerts(db_factory=session_factory, espn_client=_mock_espn_client())
+    await engine.dispose()
+
+    assert first["checked_subscriptions"] == 1
+    assert first["alerts_triggered"] >= 2  # Final do jogo + notícia de KC
+    assert second["alerts_triggered"] == 0  # Deduplicado em SentAlertLog
+
+    app.dependency_overrides[push_router.get_espn_client] = _mock_espn_client
+    with TestClient(app) as client:
+        res_status = client.get("/api/v1/push/status")
+        res_check = client.post("/api/v1/push/run-check")
+    app.dependency_overrides.clear()
+
+    assert res_status.status_code == 200
+    assert "scheduler_enabled" in res_status.json()
+    assert res_check.status_code == 200
+    assert "checked_subscriptions" in res_check.json()

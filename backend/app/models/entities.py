@@ -130,3 +130,19 @@ class LeagueMember(Base):
         default=lambda: datetime.now(timezone.utc),
         nullable=False,
     )
+
+
+class SentAlertLog(Base):
+    """Registro de alertas já disparados para evitar duplicidade no worker Push."""
+
+    __tablename__ = "sent_alert_logs"
+
+    alert_key: Mapped[str] = mapped_column(String(255), primary_key=True)
+    endpoint: Mapped[str] = mapped_column(String(500), index=True, nullable=False)
+    category: Mapped[str] = mapped_column(String(32), nullable=False)
+    title: Mapped[str] = mapped_column(String(255), nullable=False)
+    sent_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        default=lambda: datetime.now(timezone.utc),
+        nullable=False,
+    )

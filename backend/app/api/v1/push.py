@@ -3,19 +3,46 @@
 import json
 from fastapi import APIRouter, Depends, HTTPException
 from pywebpush import WebPushException, webpush
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import get_settings
-from app.core.database import get_db
-from app.models.entities import PushSubscription
+from app.core.database import AsyncSessionLocal, get_db
+from app.models.entities import PushSubscription, SentAlertLog
 from app.schemas.nfl import (
     PushPreferencesRequest,
     PushSubscribeRequest,
     PushSubscriptionResponse,
     PushVapidKeyResponse,
 )
+from app.services.espn_client import ESPNClient
+from app.services.push_worker import check_and_dispatch_alerts
 
 router = APIRouter(prefix="/push", tags=["Web Push"])
+
+
+def get_espn_client() -> ESPNClient:
+    return ESPNClient()
+
+
+@router.get("/status")
+async def get_push_status(db: AsyncSession = Depends(get_db)) -> dict[str, int | bool]:
+    settings = get_settings()
+    subs_count = await db.scalar(select(func.count()).select_from(PushSubscription))
+    alerts_count = await db.scalar(select(func.count()).select_from(SentAlertLog))
+    return {
+        "scheduler_enabled": settings.enable_scheduler,
+        "vapid_configured": bool(settings.vapid_public_key.strip() and settings.vapid_private_key.strip()),
+        "subscriptions_count": int(subs_count or 0),
+        "recent_alerts_count": int(alerts_count or 0),
+    }
+
+
+@router.post("/run-check")
+async def trigger_push_check(
+    client: ESPNClient = Depends(get_espn_client),
+) -> dict[str, int]:
+    return await check_and_dispatch_alerts(db_factory=AsyncSessionLocal, espn_client=client)
 
 
 @router.get("/vapid-public-key", response_model=PushVapidKeyResponse)
