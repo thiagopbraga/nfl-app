@@ -203,3 +203,128 @@ export interface TranslateNewsResponse {
   provider: string;
   cached: boolean;
 }
+
+export interface StandingsTeamEntry {
+  abbr: string;
+  name: string;
+  logo_url: string;
+  wins: number;
+  losses: number;
+  ties: number;
+  win_pct: number;
+  points_for: number;
+  points_against: number;
+  point_diff: number;
+  streak: string | null;
+  playoff_seed: number | null;
+}
+
+export interface StandingsDivision {
+  conference: string;
+  division: string;
+  teams: StandingsTeamEntry[];
+}
+
+export interface StandingsResponse {
+  season: number;
+  divisions: StandingsDivision[];
+}
+
+export interface PlayoffSeedEntry {
+  seed: number;
+  abbr: string;
+  name: string;
+  logo_url: string;
+  division: string;
+  wins: number;
+  losses: number;
+  ties: number;
+  win_pct: number;
+  point_diff: number;
+  is_division_leader: boolean;
+}
+
+export interface PlayoffMatchup {
+  high_seed: PlayoffSeedEntry;
+  low_seed: PlayoffSeedEntry;
+}
+
+export interface ConferencePlayoffPicture {
+  conference: string;
+  seeds: PlayoffSeedEntry[];
+  in_the_hunt: PlayoffSeedEntry[];
+  wildcard_matchups: PlayoffMatchup[];
+}
+
+export interface PlayoffPictureResponse {
+  season: number;
+  afc: ConferencePlayoffPicture;
+  nfc: ConferencePlayoffPicture;
+}
+
+export interface HistoricalGameItem {
+  game_id: string;
+  season: number;
+  game_type: string;
+  week: number;
+  gameday: string;
+  away_team: string;
+  home_team: string;
+  away_score: number | null;
+  home_score: number | null;
+  stadium: string | null;
+  overtime: boolean;
+  winner: string | null;
+}
+
+export interface SuperBowlEntry {
+  season: number;
+  gameday: string;
+  champion_abbr: string;
+  champion_name: string;
+  champion_logo: string;
+  champion_score: number;
+  runner_up_abbr: string;
+  runner_up_name: string;
+  runner_up_logo: string;
+  runner_up_score: number;
+  stadium: string | null;
+}
+
+export interface SeasonTeamRecord {
+  abbr: string;
+  name: string;
+  logo_url: string;
+  conference: string;
+  division: string;
+  wins: number;
+  losses: number;
+  ties: number;
+  points_for: number;
+  points_against: number;
+}
+
+export interface SeasonHistorySummary {
+  season: number;
+  super_bowl: SuperBowlEntry | null;
+  playoff_games: HistoricalGameItem[];
+  standings: SeasonTeamRecord[];
+}
+
+export interface HistorySeasonsResponse {
+  seasons: SeasonHistorySummary[];
+}
+
+export interface HeadToHeadResponse {
+  team_a: TeamMeta;
+  team_b: TeamMeta;
+  years: number;
+  total_games: number;
+  team_a_wins: number;
+  team_b_wins: number;
+  ties: number;
+  team_a_avg_points: number;
+  team_b_avg_points: number;
+  playoff_games_count: number;
+  games: HistoricalGameItem[];
+}

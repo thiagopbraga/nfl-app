@@ -4,8 +4,10 @@ import { Layout } from "./components/Layout";
 import { TeamThemeProvider } from "./components/TeamThemeProvider";
 import { GameDetailPage } from "./features/games/GameDetailPage";
 import { GamesPage } from "./features/games/GamesPage";
+import { HistoryPage } from "./features/history/HistoryPage";
 import { HomePage } from "./features/home/HomePage";
 import { NewsPage } from "./features/news/NewsPage";
+import { PlayoffsPage } from "./features/playoffs/PlayoffsPage";
 import { TeamDetailPage } from "./features/teams/TeamDetailPage";
 import { TeamsPage } from "./features/teams/TeamsPage";
 
@@ -30,6 +32,8 @@ export function App() {
               <Route path="/games/:gameId" element={<GameDetailPage />} />
               <Route path="/teams" element={<TeamsPage />} />
               <Route path="/teams/:abbr" element={<TeamDetailPage />} />
+              <Route path="/playoffs" element={<PlayoffsPage />} />
+              <Route path="/history" element={<HistoryPage />} />
               <Route path="/news" element={<NewsPage />} />
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>

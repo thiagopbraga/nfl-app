@@ -7,6 +7,8 @@
     "home": "Início",
     "games": "Jogos",
     "teams": "Times",
+    "playoffs": "Playoffs",
+    "history": "Histórico",
     "news": "Notícias"
   },
   "header": {
@@ -116,6 +118,37 @@
     "cachedBadge": "Cache",
     "keyPoints": "Pontos-chave",
     "empty": "Nenhuma notícia disponível com os filtros atuais."
+  },
+  "playoffs": {
+    "title": "Classificação & Playoff Picture",
+    "subtitle": "Seeds atuais de AFC e NFC, confrontos projetados de Wild Card e tabela por divisão.",
+    "tabPicture": "Playoff Picture",
+    "tabStandings": "Classificação",
+    "top7": "Top 7 por Conferência",
+    "divLeader": "Líder de Divisão",
+    "wildCard": "Wild Card",
+    "bye": "Folga na 1ª rodada (Bye)",
+    "projectedWildCard": "Confrontos Projetados (Wild Card)",
+    "inTheHunt": "Na Briga (In the Hunt)"
+  },
+  "history": {
+    "title": "Histórico da NFL",
+    "subtitle": "Campeões dos últimos Super Bowls, campanhas passadas e comparador direto (Head-to-Head).",
+    "tabSeasons": "Super Bowls & Temporadas",
+    "tabH2H": "Head-to-Head",
+    "superBowls": "Últimos Campeões do Super Bowl",
+    "seasonDetails": "Resumo da Temporada",
+    "playoffBracket": "Jogos de Playoffs",
+    "regularStandings": "Campanhas da Temporada Regular",
+    "teamA": "Time A",
+    "teamB": "Time B",
+    "period": "Período",
+    "yearsLabel": "anos",
+    "sameTeamError": "Escolha dois times diferentes para comparar.",
+    "avgPts": "Média de pontos",
+    "gamesPlayed": "jogos",
+    "recentMatchups": "Confrontos Encontrados",
+    "noMatchups": "Nenhum confronto encontrado nesse período."
   },
   "common": {
     "loading": "Carregando dados da NFL...",

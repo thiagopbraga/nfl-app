@@ -10,13 +10,17 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_asyn
 
 from app.api.v1 import games as games_router
 from app.api.v1 import news as news_router
+from app.api.v1 import standings as standings_router
 from app.api.v1 import teams as teams_router
 from app.core.cache import cache_store
 from app.core.database import Base
 from app.main import app
-from app.schemas.nfl import TranslateNewsRequest
+from app.models.entities import HistoricalGame
+from app.schemas.nfl import StandingsDivision, StandingsResponse, StandingsTeamEntry, TranslateNewsRequest
 from app.services.broadcast_service import resolve_broadcasts
 from app.services.espn_client import ESPNClient, load_teams_meta
+from app.services.nflverse_service import get_head_to_head, get_super_bowls, normalize_historical_abbr
+from app.services.playoff_service import build_playoff_picture
 from app.services.rss_service import parse_rss_content
 from app.services.translator_service import translate_news_article
 
@@ -393,3 +397,110 @@ async def test_news_translation_and_sqlite_cache() -> None:
     assert "Chiefs vencem" in first.translated_title
     assert second.cached is True
     assert second.translated_title == first.translated_title
+
+
+def test_historical_abbr_and_playoff_picture() -> None:
+    assert normalize_historical_abbr("OAK") == "LV"
+    assert normalize_historical_abbr("SD") == "LAC"
+    assert normalize_historical_abbr("STL") == "LAR"
+    assert normalize_historical_abbr("WAS") == "WSH"
+
+    teams_by_conf = {"AFC": ["BUF", "BAL", "HOU", "KC", "LAC", "PIT", "DEN", "MIA", "CIN"], "NFC": ["PHI", "DET", "TB", "LAR", "MIN", "WSH", "GB", "SEA", "ATL"]}
+    divisions: list[StandingsDivision] = []
+    for conf, abbrs in teams_by_conf.items():
+        for idx, div_name in enumerate(("East", "North", "South", "West")):
+            div_entries = [
+                StandingsTeamEntry(
+                    abbr=abbrs[idx],
+                    name=abbrs[idx],
+                    logo_url="https://example.com/logo.png",
+                    wins=12 - idx,
+                    losses=5 + idx,
+                    ties=0,
+                    win_pct=round((12 - idx) / 17, 3),
+                    point_diff=80 - idx * 10,
+                )
+            ]
+            if idx == 0:
+                for extra_i, extra_abbr in enumerate(abbrs[4:]):
+                    div_entries.append(
+                        StandingsTeamEntry(
+                            abbr=extra_abbr,
+                            name=extra_abbr,
+                            logo_url="https://example.com/logo.png",
+                            wins=10 - extra_i,
+                            losses=7 + extra_i,
+                            ties=0,
+                            win_pct=round((10 - extra_i) / 17, 3),
+                            point_diff=30 - extra_i * 15,
+                        )
+                    )
+            divisions.append(StandingsDivision(conference=conf, division=div_name, teams=div_entries))
+
+    picture = build_playoff_picture(StandingsResponse(season=2026, divisions=divisions))
+    assert len(picture.afc.seeds) == 7
+    assert picture.afc.seeds[0].seed == 1
+    assert picture.afc.seeds[0].is_division_leader is True
+    assert len(picture.afc.wildcard_matchups) == 3
+    assert len(picture.afc.in_the_hunt) == 2
+
+    cache_store.clear()
+    app.dependency_overrides[standings_router.get_espn_client] = _mock_espn_client
+    with TestClient(app) as client:
+        res_pp = client.get("/api/v1/playoff-picture")
+    app.dependency_overrides.clear()
+    assert res_pp.status_code == 200
+    assert "afc" in res_pp.json() and "nfc" in res_pp.json()
+
+
+@pytest.mark.asyncio
+async def test_history_super_bowls_and_h2h() -> None:
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    async with engine.begin() as conn:
+        await conn.run_sync(Base.metadata.create_all)
+    session_factory = async_sessionmaker(bind=engine, class_=AsyncSession, expire_on_commit=False)
+
+    async with session_factory() as db:
+        db.add_all(
+            [
+                HistoricalGame(
+                    game_id="2023_22_SF_KC",
+                    season=2023,
+                    game_type="SB",
+                    week=22,
+                    gameday="2024-02-11",
+                    away_team="SF",
+                    home_team="KC",
+                    away_score=22,
+                    home_score=25,
+                    stadium="Allegiant Stadium",
+                    overtime=True,
+                ),
+                HistoricalGame(
+                    game_id="2022_07_KC_SF",
+                    season=2022,
+                    game_type="REG",
+                    week=7,
+                    gameday="2022-10-23",
+                    away_team="KC",
+                    home_team="SF",
+                    away_score=44,
+                    home_score=23,
+                    stadium="Levi's Stadium",
+                    overtime=False,
+                ),
+            ]
+        )
+        await db.commit()
+
+        sbs = await get_super_bowls(db, limit=5)
+        h2h = await get_head_to_head(db, team_a="KC", team_b="SF", years=10)
+
+    await engine.dispose()
+    assert len(sbs) == 1
+    assert sbs[0].champion_abbr == "KC"
+    assert h2h is not None
+    assert h2h.total_games == 2
+    assert h2h.team_a_wins == 2
+    assert h2h.team_b_wins == 0
+    assert h2h.playoff_games_count == 1

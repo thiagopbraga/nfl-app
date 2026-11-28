@@ -1,8 +1,13 @@
 import type {
   GameDetailResponse,
+  HeadToHeadResponse,
+  HistorySeasonsResponse,
   NewsResponse,
+  PlayoffPictureResponse,
   RegionCode,
   ScoreboardResponse,
+  StandingsResponse,
+  SuperBowlEntry,
   TeamDetailResponse,
   TeamListResponse,
   TranslateNewsRequest,
@@ -94,4 +99,28 @@ export function getTeamIcsUrl(abbr: string, lang: string, season?: number): stri
 export function getGameIcsUrl(gameId: string, region: RegionCode, lang: string): string {
   const params = new URLSearchParams({ region, lang });
   return `${API_BASE}/games/${encodeURIComponent(gameId)}/calendar.ics?${params.toString()}`;
+}
+
+export function fetchStandings(season?: number): Promise<StandingsResponse> {
+  return fetchJson<StandingsResponse>("/standings", { season });
+}
+
+export function fetchPlayoffPicture(season?: number): Promise<PlayoffPictureResponse> {
+  return fetchJson<PlayoffPictureResponse>("/playoff-picture", { season });
+}
+
+export function fetchSuperBowls(limit = 15): Promise<SuperBowlEntry[]> {
+  return fetchJson<SuperBowlEntry[]>("/history/superbowls", { limit });
+}
+
+export function fetchHistorySeasons(from_year = 2016, to_year = 2025): Promise<HistorySeasonsResponse> {
+  return fetchJson<HistorySeasonsResponse>("/history/seasons", { from_year, to_year });
+}
+
+export function fetchHeadToHead(
+  team_a: string,
+  team_b: string,
+  years = 10
+): Promise<HeadToHeadResponse> {
+  return fetchJson<HeadToHeadResponse>("/history/h2h", { team_a, team_b, years });
 }

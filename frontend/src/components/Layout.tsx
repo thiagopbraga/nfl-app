@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { CalendarDays, Eye, EyeOff, Globe, Home, Newspaper, Shield, Star } from "lucide-react";
+import { Award, CalendarDays, Eye, EyeOff, Globe, History, Home, Newspaper, Shield, Star } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { NavLink } from "react-router-dom";
@@ -34,6 +34,8 @@ export function Layout({ children }: { children: ReactNode }) {
     { to: "/", label: t("nav.home"), icon: Home },
     { to: "/games", label: t("nav.games"), icon: CalendarDays },
     { to: "/teams", label: t("nav.teams"), icon: Shield },
+    { to: "/playoffs", label: t("nav.playoffs"), icon: Award },
+    { to: "/history", label: t("nav.history"), icon: History },
     { to: "/news", label: t("nav.news"), icon: Newspaper },
   ];
 
@@ -165,7 +167,7 @@ export function Layout({ children }: { children: ReactNode }) {
       <main className="mx-auto max-w-7xl px-4 py-6">{children}</main>
 
       {/* Mobile Bottom Nav */}
-      <nav className="fixed right-0 bottom-0 left-0 z-40 grid grid-cols-4 border-t border-slate-800 bg-[#090d16]/95 backdrop-blur-md md:hidden">
+      <nav className="fixed right-0 bottom-0 left-0 z-40 grid grid-cols-6 border-t border-slate-800 bg-[#090d16]/95 backdrop-blur-md md:hidden">
         {navItems.map(({ to, label, icon: Icon }) => (
           <NavLink
             key={to}

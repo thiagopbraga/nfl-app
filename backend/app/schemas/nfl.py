@@ -230,3 +230,102 @@ class TranslateNewsResponse(BaseModel):
     key_points: list[str] = Field(default_factory=list)
     provider: str
     cached: bool = False
+
+
+class PlayoffSeedEntry(BaseModel):
+    seed: int
+    abbr: str
+    name: str
+    logo_url: str
+    division: str
+    wins: int
+    losses: int
+    ties: int
+    win_pct: float
+    point_diff: int
+    is_division_leader: bool = False
+
+
+class PlayoffMatchup(BaseModel):
+    high_seed: PlayoffSeedEntry
+    low_seed: PlayoffSeedEntry
+
+
+class ConferencePlayoffPicture(BaseModel):
+    conference: str
+    seeds: list[PlayoffSeedEntry]
+    in_the_hunt: list[PlayoffSeedEntry]
+    wildcard_matchups: list[PlayoffMatchup]
+
+
+class PlayoffPictureResponse(BaseModel):
+    season: int
+    afc: ConferencePlayoffPicture
+    nfc: ConferencePlayoffPicture
+
+
+class HistoricalGameItem(BaseModel):
+    game_id: str
+    season: int
+    game_type: str
+    week: int
+    gameday: str
+    away_team: str
+    home_team: str
+    away_score: int | None = None
+    home_score: int | None = None
+    stadium: str | None = None
+    overtime: bool = False
+    winner: str | None = None
+
+
+class SuperBowlEntry(BaseModel):
+    season: int
+    gameday: str
+    champion_abbr: str
+    champion_name: str
+    champion_logo: str
+    champion_score: int
+    runner_up_abbr: str
+    runner_up_name: str
+    runner_up_logo: str
+    runner_up_score: int
+    stadium: str | None = None
+
+
+class SeasonTeamRecord(BaseModel):
+    abbr: str
+    name: str
+    logo_url: str
+    conference: str
+    division: str
+    wins: int
+    losses: int
+    ties: int
+    points_for: int
+    points_against: int
+
+
+class SeasonHistorySummary(BaseModel):
+    season: int
+    super_bowl: SuperBowlEntry | None = None
+    playoff_games: list[HistoricalGameItem] = Field(default_factory=list)
+    standings: list[SeasonTeamRecord] = Field(default_factory=list)
+
+
+class HistorySeasonsResponse(BaseModel):
+    seasons: list[SeasonHistorySummary]
+
+
+class HeadToHeadResponse(BaseModel):
+    team_a: TeamMeta
+    team_b: TeamMeta
+    years: int
+    total_games: int
+    team_a_wins: int
+    team_b_wins: int
+    ties: int
+    team_a_avg_points: float
+    team_b_avg_points: float
+    playoff_games_count: int
+    games: list[HistoricalGameItem] = Field(default_factory=list)

@@ -2,7 +2,7 @@
 
 from fastapi import APIRouter
 
-from app.api.v1 import games, news, standings, teams
+from app.api.v1 import games, history, news, standings, teams
 
 api_router = APIRouter()
 
@@ -15,4 +15,5 @@ async def health_check() -> dict[str, str]:
 api_router.include_router(games.router)
 api_router.include_router(teams.router)
 api_router.include_router(standings.router)
+api_router.include_router(history.router)
 api_router.include_router(news.router)

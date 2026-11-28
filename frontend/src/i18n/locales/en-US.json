@@ -7,6 +7,8 @@
     "home": "Home",
     "games": "Games",
     "teams": "Teams",
+    "playoffs": "Playoffs",
+    "history": "History",
     "news": "News"
   },
   "header": {
@@ -116,6 +118,37 @@
     "cachedBadge": "Cached",
     "keyPoints": "Key Takeaways",
     "empty": "No news items available for the current filters."
+  },
+  "playoffs": {
+    "title": "Standings & Playoff Picture",
+    "subtitle": "Current AFC & NFC seeds, projected Wild Card matchups, and division standings.",
+    "tabPicture": "Playoff Picture",
+    "tabStandings": "Standings",
+    "top7": "Top 7 Seeds",
+    "divLeader": "Division Leader",
+    "wildCard": "Wild Card",
+    "bye": "First-Round Bye",
+    "projectedWildCard": "Projected Wild Card Matchups",
+    "inTheHunt": "In the Hunt"
+  },
+  "history": {
+    "title": "NFL History",
+    "subtitle": "Recent Super Bowl champions, past season recaps, and Head-to-Head team comparator.",
+    "tabSeasons": "Super Bowls & Seasons",
+    "tabH2H": "Head-to-Head",
+    "superBowls": "Recent Super Bowl Champions",
+    "seasonDetails": "Season Explorer",
+    "playoffBracket": "Playoff Games",
+    "regularStandings": "Regular Season Records",
+    "teamA": "Team A",
+    "teamB": "Team B",
+    "period": "Timeframe",
+    "yearsLabel": "years",
+    "sameTeamError": "Select two different teams to compare.",
+    "avgPts": "Avg points",
+    "gamesPlayed": "games",
+    "recentMatchups": "Matchup History",
+    "noMatchups": "No matchups found in this timeframe."
   },
   "common": {
     "loading": "Loading NFL data...",
