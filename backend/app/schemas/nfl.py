@@ -108,12 +108,23 @@ class ScoringPlay(BaseModel):
     home_score: int
 
 
+class GameHighlight(BaseModel):
+    id: str
+    title: str
+    thumbnail_url: str | None = None
+    video_url: str
+    duration: str | None = None
+    source: str = "ESPN"
+
+
 class GameDetailResponse(BaseModel):
     game: GameCard
     linescores: list[LinescorePeriod] = Field(default_factory=list)
     team_stats: list[TeamStatRow] = Field(default_factory=list)
     leaders: list[GameLeader] = Field(default_factory=list)
     scoring_plays: list[ScoringPlay] = Field(default_factory=list)
+    highlights: list[GameHighlight] = Field(default_factory=list)
+    youtube_highlights_url: str | None = None
 
 
 class TeamListResponse(BaseModel):
@@ -466,3 +477,54 @@ class LeagueLeaderboardResponse(BaseModel):
     season: int
     week: int | None = None
     entries: list[LeagueLeaderboardEntry]
+
+
+class BroadcastOverrideRequest(BaseModel):
+    providers: list[str]
+    custom_note: str | None = None
+
+
+class BroadcastOverrideItem(BaseModel):
+    game_id: str
+    providers: list[str]
+    custom_note: str | None = None
+
+
+class BroadcastProviderInfo(BaseModel):
+    id: str
+    name: str
+    type: str
+
+
+class BroadcastOverridesResponse(BaseModel):
+    providers: list[BroadcastProviderInfo]
+    overrides: list[BroadcastOverrideItem]
+
+
+class BrazilianPlayerSpotlight(BaseModel):
+    id: str
+    name: str
+    position: str
+    jersey: str
+    team_abbr: str
+    team_name: str
+    team_logo: str
+    team_record: str | None = None
+    birthplace: str
+    bio: str
+    milestones: list[str]
+    next_game: GameCard | None = None
+
+
+class InternationalGameSpotlight(BaseModel):
+    id: str
+    title: str
+    location: str
+    description: str
+    tag: str
+
+
+class BrazilSpotlightResponse(BaseModel):
+    players: list[BrazilianPlayerSpotlight]
+    international_highlights: list[InternationalGameSpotlight]
+    international_games: list[GameCard] = Field(default_factory=list)

@@ -6,6 +6,7 @@ import {
   CalendarDays,
   Eye,
   EyeOff,
+  Flag,
   Globe,
   History,
   Home,
@@ -64,6 +65,7 @@ export function Layout({ children }: { children: ReactNode }) {
     { to: "/news", label: t("nav.news"), icon: Newspaper },
     { to: "/pickem", label: t("nav.pickem"), icon: Trophy },
     { to: "/glossary", label: t("nav.glossary"), icon: BookOpen },
+    { to: "/brasil", label: t("nav.brazil"), icon: Flag },
   ];
 
   const mobilePrimary = navItems.filter((item) =>

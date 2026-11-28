@@ -12,6 +12,7 @@
     "news": "News",
     "pickem": "Pick'em",
     "glossary": "Glossary",
+    "brazil": "NFL Brazil",
     "more": "More"
   },
   "header": {
@@ -78,7 +79,9 @@
     "noStatsYet": "Stats will appear once the game kicks off.",
     "noScoringPlays": "No scoring plays recorded yet.",
     "venue": "Venue",
-    "addToCalendar": "Add to Calendar (.ics)"
+    "addToCalendar": "Add to Calendar (.ics)",
+    "highlightsTitle": "Highlights & Video Recaps",
+    "youtubeHighlightsBtn": "Watch Official NFL Highlights on YouTube"
   },
   "teams": {
     "title": "NFL Franchises",
@@ -220,6 +223,19 @@
     "testSent": "Test notification sent!",
     "workerVapidActive": "Web Push VAPID worker active",
     "workerLocalMode": "Local mode (set VAPID keys in .env for background push)"
+  },
+  "brazil": {
+    "title": "NFL Brazil & Extras",
+    "subtitle": "Brazilian players in the NFL, international series highlights, and weekly BR broadcast curation.",
+    "playersTitle": "Brazilians in the NFL",
+    "playerNextGame": "Matchup This Week",
+    "intlTitle": "International Series & Brazil",
+    "curationTitle": "Weekly Curation: Where to Watch (BR)",
+    "curationSubtitle": "Customize Brazilian broadcast badges per game and see changes live across the app.",
+    "customTag": "Curated",
+    "saveBtn": "Save",
+    "saved": "Saved!",
+    "resetBtn": "Reset to automatic"
   },
   "common": {
     "loading": "Loading NFL data...",

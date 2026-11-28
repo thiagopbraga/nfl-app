@@ -1,6 +1,9 @@
 import { useAuthStore } from "../store/useAuthStore";
 import type {
   AuthTokenResponse,
+  BrazilSpotlightResponse,
+  BroadcastOverrideItem,
+  BroadcastOverridesResponse,
   GameDetailResponse,
   GlossaryResponse,
   HeadToHeadResponse,
@@ -314,4 +317,33 @@ export async function fetchLeagueLeaderboard(
   const response = await fetch(url.toString(), { headers: { ...authHeaders() } });
   if (!response.ok) throw new Error(`Leaderboard error (${response.status})`);
   return response.json() as Promise<LeagueLeaderboardResponse>;
+}
+
+export function fetchBrazilSpotlight(lang: string): Promise<BrazilSpotlightResponse> {
+  return fetchJson<BrazilSpotlightResponse>("/brazil-spotlight", { lang });
+}
+
+export function fetchBroadcastOverrides(): Promise<BroadcastOverridesResponse> {
+  return fetchJson<BroadcastOverridesResponse>("/broadcasts/overrides");
+}
+
+export async function saveBroadcastOverride(
+  gameId: string,
+  providers: string[],
+  custom_note?: string
+): Promise<BroadcastOverrideItem> {
+  const response = await fetch(`${API_BASE}/broadcasts/overrides/${encodeURIComponent(gameId)}`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ providers, custom_note: custom_note || null }),
+  });
+  if (!response.ok) throw new Error(`Override error (${response.status})`);
+  return response.json() as Promise<BroadcastOverrideItem>;
+}
+
+export async function deleteBroadcastOverride(gameId: string): Promise<void> {
+  const response = await fetch(`${API_BASE}/broadcasts/overrides/${encodeURIComponent(gameId)}`, {
+    method: "DELETE",
+  });
+  if (!response.ok) throw new Error(`Delete override error (${response.status})`);
 }

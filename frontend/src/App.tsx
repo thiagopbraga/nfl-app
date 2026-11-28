@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { Layout } from "./components/Layout";
 import { TeamThemeProvider } from "./components/TeamThemeProvider";
+import { BrazilSpotlightPage } from "./features/brazil/BrazilSpotlightPage";
 import { GameDetailPage } from "./features/games/GameDetailPage";
 import { GamesPage } from "./features/games/GamesPage";
 import { GlossaryPage } from "./features/glossary/GlossaryPage";
@@ -39,6 +40,7 @@ export function App() {
               <Route path="/news" element={<NewsPage />} />
               <Route path="/pickem" element={<PickemPage />} />
               <Route path="/glossary" element={<GlossaryPage />} />
+              <Route path="/brasil" element={<BrazilSpotlightPage />} />
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
           </Layout>

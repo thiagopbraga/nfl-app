@@ -5,7 +5,11 @@ import json
 from pathlib import Path
 from typing import Any
 
-from app.schemas.nfl import BroadcastOption
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.models.entities import BroadcastOverride
+from app.schemas.nfl import BroadcastOption, BroadcastProviderInfo
 
 DATA_DIR = Path(__file__).resolve().parent.parent / "data"
 
@@ -86,7 +90,38 @@ def _is_special_international_game(event: dict[str, Any]) -> bool:
     return False
 
 
-def resolve_broadcasts(event: dict[str, Any], region: str = "BR", lang: str = "pt-BR") -> list[BroadcastOption]:
+def load_br_providers() -> list[BroadcastProviderInfo]:
+    rules = _load_br_rules()
+    providers = rules.get("providers", {})
+    return [
+        BroadcastProviderInfo(
+            id=meta["id"],
+            name=meta["name"],
+            type=meta.get("type", "streaming"),
+        )
+        for meta in providers.values()
+    ]
+
+
+async def load_db_broadcast_overrides(db: AsyncSession) -> dict[str, tuple[list[str], str | None]]:
+    rows = (await db.execute(select(BroadcastOverride))).scalars().all()
+    result: dict[str, tuple[list[str], str | None]] = {}
+    for row in rows:
+        try:
+            providers = json.loads(row.providers_json)
+            if isinstance(providers, list):
+                result[row.game_id] = ([str(p) for p in providers], row.custom_note)
+        except json.JSONDecodeError:
+            continue
+    return result
+
+
+def resolve_broadcasts(
+    event: dict[str, Any],
+    region: str = "BR",
+    lang: str = "pt-BR",
+    db_overrides: dict[str, tuple[list[str], str | None]] | None = None,
+) -> list[BroadcastOption]:
     """Retorna lista normalizada de canais/streamings para a região escolhida."""
     normalized_region = region.upper()
     is_pt = lang.lower().startswith("pt")
@@ -125,8 +160,11 @@ def resolve_broadcasts(event: dict[str, Any], region: str = "BR", lang: str = "p
     overrides = rules.get("game_overrides", {})
     event_id = str(event.get("id") or "")
 
+    custom_note: str | None = None
     provider_ids: list[str] = []
-    if event_id in overrides:
+    if db_overrides and event_id in db_overrides:
+        provider_ids, custom_note = db_overrides[event_id]
+    elif event_id in overrides:
         provider_ids = list(overrides[event_id])
     else:
         provider_ids.append("dazn_gamepass")
@@ -144,7 +182,7 @@ def resolve_broadcasts(event: dict[str, Any], region: str = "BR", lang: str = "p
         meta = providers.get(pid)
         if not meta:
             continue
-        note = meta.get("note_pt") if is_pt else meta.get("note_en")
+        note = custom_note or (meta.get("note_pt") if is_pt else meta.get("note_en"))
         result.append(
             BroadcastOption(
                 id=meta["id"],

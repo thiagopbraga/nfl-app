@@ -112,6 +112,17 @@ export interface GameDetailResponse {
   team_stats: TeamStatRow[];
   leaders: GameLeader[];
   scoring_plays: ScoringPlay[];
+  highlights: GameHighlight[];
+  youtube_highlights_url: string | null;
+}
+
+export interface GameHighlight {
+  id: string;
+  title: string;
+  thumbnail_url: string | null;
+  video_url: string;
+  duration: string | null;
+  source: string;
 }
 
 export interface TeamListResponse {
@@ -351,6 +362,52 @@ export interface PushStatusResponse {
   vapid_configured: boolean;
   subscriptions_count: number;
   recent_alerts_count: number;
+}
+
+export interface BroadcastProviderInfo {
+  id: string;
+  name: string;
+  type: string;
+}
+
+export interface BroadcastOverrideItem {
+  game_id: string;
+  providers: string[];
+  custom_note: string | null;
+}
+
+export interface BroadcastOverridesResponse {
+  providers: BroadcastProviderInfo[];
+  overrides: BroadcastOverrideItem[];
+}
+
+export interface BrazilianPlayerSpotlight {
+  id: string;
+  name: string;
+  position: string;
+  jersey: string;
+  team_abbr: string;
+  team_name: string;
+  team_logo: string;
+  team_record: string | null;
+  birthplace: string;
+  bio: string;
+  milestones: string[];
+  next_game: GameCard | null;
+}
+
+export interface InternationalGameSpotlight {
+  id: string;
+  title: string;
+  location: string;
+  description: string;
+  tag: string;
+}
+
+export interface BrazilSpotlightResponse {
+  players: BrazilianPlayerSpotlight[];
+  international_highlights: InternationalGameSpotlight[];
+  international_games: GameCard[];
 }
 
 export interface UserProfile {

@@ -8,6 +8,7 @@ import httpx
 import pytest
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
+from app.api.v1 import brazil as brazil_router
 from app.api.v1 import games as games_router
 from app.api.v1 import news as news_router
 from app.api.v1 import pickem as pickem_router
@@ -675,3 +676,41 @@ async def test_push_worker_deduplication_and_status() -> None:
     assert "scheduler_enabled" in res_status.json()
     assert res_check.status_code == 200
     assert "checked_subscriptions" in res_check.json()
+
+
+def test_brazil_spotlight_highlights_and_broadcast_curation() -> None:
+    cache_store.clear()
+    app.dependency_overrides[games_router.get_espn_client] = _mock_espn_client
+    app.dependency_overrides[brazil_router.get_espn_client] = _mock_espn_client
+    with TestClient(app) as client:
+        # Spotlight brasileiro
+        res_br = client.get("/api/v1/brazil-spotlight?lang=pt-BR")
+        assert res_br.status_code == 200
+        br_data = res_br.json()
+        assert any(p["name"] == "Cairo Santos" for p in br_data["players"])
+        assert len(br_data["international_highlights"]) >= 1
+
+        # Game detail traz youtube_highlights_url para jogo finalizado
+        res_detail = client.get("/api/v1/games/401772001?region=BR")
+        assert res_detail.status_code == 200
+        assert "youtube.com/results" in (res_detail.json()["youtube_highlights_url"] or "")
+
+        # Curadoria semanal BR: salvar override com CazéTV para o jogo 401772001
+        res_put = client.put(
+            "/api/v1/broadcasts/overrides/401772001",
+            json={"providers": ["dazn_gamepass", "cazetv"], "custom_note": "Transmissão especial BR"},
+        )
+        assert res_put.status_code == 200
+
+        res_list = client.get("/api/v1/broadcasts/overrides")
+        assert res_list.status_code == 200
+        assert any(ov["game_id"] == "401772001" for ov in res_list.json()["overrides"])
+
+        res_games = client.get("/api/v1/games?region=BR")
+        assert res_games.status_code == 200
+        b_names = [b["name"] for b in res_games.json()["games"][0]["broadcasts"]]
+        assert "CazéTV (YouTube)" in b_names
+
+        res_del = client.delete("/api/v1/broadcasts/overrides/401772001")
+        assert res_del.status_code == 200
+    app.dependency_overrides.clear()

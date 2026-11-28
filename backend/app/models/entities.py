@@ -146,3 +146,18 @@ class SentAlertLog(Base):
         default=lambda: datetime.now(timezone.utc),
         nullable=False,
     )
+
+
+class BroadcastOverride(Base):
+    """Curadoria semanal de canais 'Onde Assistir' no Brasil por game_id."""
+
+    __tablename__ = "broadcast_overrides"
+
+    game_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    providers_json: Mapped[str] = mapped_column(Text, nullable=False)
+    custom_note: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        default=lambda: datetime.now(timezone.utc),
+        nullable=False,
+    )

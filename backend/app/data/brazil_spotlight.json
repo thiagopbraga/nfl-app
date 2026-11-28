@@ -1,0 +1,44 @@
+{
+  "players": [
+    {
+      "id": "cairo-santos",
+      "name": "Cairo Santos",
+      "position": "Kicker (K)",
+      "jersey": "8",
+      "team_abbr": "CHI",
+      "birthplace": "São Paulo, Brasil",
+      "bio_pt": "Primeiro jogador nascido no Brasil a atuar e ser titular na história da NFL. Referência de precisão em Field Goals e capitão dos times especiais do Chicago Bears.",
+      "bio_en": "First Brazilian-born player to play and start in NFL history. Known for clutch Field Goal accuracy and special teams leadership for the Chicago Bears.",
+      "milestones_pt": [
+        "Primeiro brasileiro a jogar e pontuar na NFL (2014)",
+        "Recordista de aproveitamento consecutivo de Field Goals na história do Chicago Bears",
+        "Embaixador do crescimento do futebol americano no Brasil"
+      ],
+      "milestones_en": [
+        "First Brazilian-born player to play and score in the NFL (2014)",
+        "Holds the Chicago Bears franchise record for consecutive Field Goals made",
+        "Key ambassador for American football's growth in Brazil"
+      ]
+    }
+  ],
+  "international_highlights": [
+    {
+      "id": "sao-paulo-series",
+      "title_pt": "NFL São Paulo Game (Neo Química Arena)",
+      "title_en": "NFL São Paulo Game (Neo Química Arena)",
+      "location": "São Paulo, Brasil",
+      "description_pt": "O Brasil entrou definitivamente no calendário oficial da NFL International Series, recebendo jogos da temporada regular em São Paulo com cobertura em TV aberta, streaming e YouTube.",
+      "description_en": "Brazil joined the official NFL International Series calendar, hosting regular-season matchups in São Paulo with nationwide broadcast and streaming coverage.",
+      "tag": "Brazil Series"
+    },
+    {
+      "id": "international-series",
+      "title_pt": "Série Internacional da NFL",
+      "title_en": "NFL International Series",
+      "location": "Brasil • Reino Unido • Alemanha • Espanha",
+      "description_pt": "Jogos realizados fora dos EUA costumam ter distribuição ampliada no Brasil (incluindo ESPN/Disney+, DAZN e transmissões especiais gratuitas).",
+      "description_en": "International NFL games often receive expanded broadcast distribution in Brazil including ESPN/Disney+, DAZN, and special free-to-air streams.",
+      "tag": "Global"
+    }
+  ]
+}

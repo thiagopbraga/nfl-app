@@ -4,6 +4,7 @@ from functools import lru_cache
 import json
 from pathlib import Path
 from typing import Any
+from urllib.parse import quote_plus
 
 import httpx
 
@@ -13,6 +14,7 @@ from app.schemas.nfl import (
     CompetitorInfo,
     GameCard,
     GameDetailResponse,
+    GameHighlight,
     GameLeader,
     InjuryEntry,
     LinescorePeriod,
@@ -150,6 +152,7 @@ class ESPNClient:
         default_season: int,
         default_season_type: int,
         default_week: int,
+        db_overrides: dict[str, tuple[list[str], str | None]] | None = None,
     ) -> GameCard:
         competitions = event.get("competitions") or [{}]
         comp = competitions[0]
@@ -185,7 +188,7 @@ class ESPNClient:
             city=address.get("city"),
             home=self._build_competitor(home_raw),
             away=self._build_competitor(away_raw),
-            broadcasts=resolve_broadcasts(event, region=region, lang=lang),
+            broadcasts=resolve_broadcasts(event, region=region, lang=lang, db_overrides=db_overrides),
         )
 
     def _extract_available_weeks(self, raw: dict[str, Any], season_type: int) -> list[WeekOption]:
@@ -216,6 +219,7 @@ class ESPNClient:
         region: str = "BR",
         lang: str = "pt-BR",
         team: str | None = None,
+        db_overrides: dict[str, tuple[list[str], str | None]] | None = None,
     ) -> ScoreboardResponse:
         is_pt = lang.lower().startswith("pt")
         cache_key = f"{season}:{season_type}:{week}:{region}:{lang}"
@@ -248,6 +252,7 @@ class ESPNClient:
                     default_season=resolved_season,
                     default_season_type=resolved_type,
                     default_week=resolved_week,
+                    db_overrides=db_overrides,
                 )
                 for ev in (raw.get("events") or [])
             ]
@@ -272,7 +277,13 @@ class ESPNClient:
 
         return result
 
-    async def get_game_summary(self, game_id: str, region: str = "BR", lang: str = "pt-BR") -> GameDetailResponse:
+    async def get_game_summary(
+        self,
+        game_id: str,
+        region: str = "BR",
+        lang: str = "pt-BR",
+        db_overrides: dict[str, tuple[list[str], str | None]] | None = None,
+    ) -> GameDetailResponse:
         is_pt = lang.lower().startswith("pt")
         cache_key = f"{game_id}:{region}:{lang}"
         cached = cache_store.get("live", cache_key)
@@ -312,6 +323,7 @@ class ESPNClient:
             default_season=int((header.get("season") or {}).get("year") or 2026),
             default_season_type=int((header.get("season") or {}).get("type") or 2),
             default_week=int(header.get("week") or 1),
+            db_overrides=db_overrides,
         )
 
         # Linescores
@@ -392,12 +404,48 @@ class ESPNClient:
                 )
             )
 
+        # Highlights / Videos
+        highlights: list[GameHighlight] = []
+        for idx, vid in enumerate(raw.get("videos") or []):
+            links = vid.get("links") or {}
+            video_url = (
+                ((links.get("web") or {}).get("href"))
+                or ((links.get("source") or {}).get("href"))
+                or ((links.get("mobile") or {}).get("href"))
+            )
+            if not video_url:
+                continue
+            dur_val = vid.get("duration")
+            dur_str = None
+            if isinstance(dur_val, (int, float)) and dur_val > 0:
+                mins, secs = divmod(int(dur_val), 60)
+                dur_str = f"{mins}:{secs:02d}"
+            highlights.append(
+                GameHighlight(
+                    id=str(vid.get("id") or f"vid-{idx}"),
+                    title=str(vid.get("headline") or vid.get("title") or "Highlight"),
+                    thumbnail_url=vid.get("thumbnail"),
+                    video_url=str(video_url),
+                    duration=dur_str,
+                    source="ESPN",
+                )
+            )
+
+        youtube_highlights_url: str | None = None
+        if game_card.status_state in ("in", "post"):
+            q = quote_plus(
+                f"NFL {game_card.away.team_name} vs {game_card.home.team_name} Week {game_card.week} {game_card.season} Highlights"
+            )
+            youtube_highlights_url = f"https://www.youtube.com/results?search_query={q}"
+
         detail = GameDetailResponse(
             game=game_card,
             linescores=linescores,
             team_stats=team_stats,
             leaders=leaders,
             scoring_plays=scoring_plays,
+            highlights=highlights[:6],
+            youtube_highlights_url=youtube_highlights_url,
         )
         cache_store.set("live" if game_card.status_state == "in" else "scoreboard", cache_key, detail)
         return detail

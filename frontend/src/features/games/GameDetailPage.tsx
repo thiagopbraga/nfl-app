@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft, CalendarPlus, MapPin, Tv } from "lucide-react";
+import { ArrowLeft, CalendarPlus, ExternalLink, MapPin, PlayCircle, Tv } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Link, useParams } from "react-router-dom";
 import { BroadcastBadges } from "../../components/BroadcastBadges";
@@ -266,6 +266,65 @@ export function GameDetailPage() {
                     {sp.away_score} - {sp.home_score}
                   </div>
                 </div>
+              ))}
+            </div>
+          )}
+        </section>
+      )}
+
+      {/* Highlights & YouTube */}
+      {!hideSpoilers && (data.highlights.length > 0 || data.youtube_highlights_url) && (
+        <section className="rounded-2xl border border-slate-800 bg-slate-900/70 p-5 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 className="flex items-center gap-2 text-base font-bold text-white">
+              <PlayCircle className="h-4 w-4 text-[var(--team-accent)]" />
+              {t("gameDetail.highlightsTitle")}
+            </h2>
+            {data.youtube_highlights_url && (
+              <a
+                href={data.youtube_highlights_url}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-rose-600/90 px-3.5 py-2 text-xs font-bold text-white transition hover:bg-rose-500"
+              >
+                <PlayCircle className="h-4 w-4" />
+                {t("gameDetail.youtubeHighlightsBtn")}
+                <ExternalLink className="h-3.5 w-3.5" />
+              </a>
+            )}
+          </div>
+
+          {data.highlights.length > 0 && (
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {data.highlights.map((hl) => (
+                <a
+                  key={hl.id}
+                  href={hl.video_url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="group overflow-hidden rounded-xl border border-slate-800 bg-slate-950/70 transition hover:border-[var(--team-accent)]"
+                >
+                  {hl.thumbnail_url && (
+                    <div className="relative">
+                      <img
+                        src={hl.thumbnail_url}
+                        alt={hl.title}
+                        className="h-32 w-full object-cover transition group-hover:scale-[1.02]"
+                        loading="lazy"
+                      />
+                      {hl.duration && (
+                        <span className="absolute right-2 bottom-2 rounded bg-black/80 px-1.5 py-0.5 text-[10px] font-bold text-white">
+                          {hl.duration}
+                        </span>
+                      )}
+                    </div>
+                  )}
+                  <div className="p-3">
+                    <div className="line-clamp-2 text-xs font-bold text-white group-hover:text-[var(--team-accent)]">
+                      {hl.title}
+                    </div>
+                  </div>
+                </a>
               ))}
             </div>
           )}

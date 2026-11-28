@@ -12,6 +12,7 @@
     "news": "Notícias",
     "pickem": "Pick'em",
     "glossary": "Glossário",
+    "brazil": "NFL Brasil",
     "more": "Mais"
   },
   "header": {
@@ -78,7 +79,9 @@
     "noStatsYet": "Estatísticas disponíveis após o início da partida.",
     "noScoringPlays": "Nenhuma pontuação registrada ainda.",
     "venue": "Estádio",
-    "addToCalendar": "Adicionar ao Calendário (.ics)"
+    "addToCalendar": "Adicionar ao Calendário (.ics)",
+    "highlightsTitle": "Highlights & Melhores Momentos",
+    "youtubeHighlightsBtn": "Ver Highlights Oficiais no YouTube (NFL)"
   },
   "teams": {
     "title": "Franquias da NFL",
@@ -220,6 +223,19 @@
     "testSent": "Notificação de teste enviada!",
     "workerVapidActive": "Worker Web Push VAPID ativo",
     "workerLocalMode": "Modo local (configure VAPID no .env para push fechado)"
+  },
+  "brazil": {
+    "title": "NFL Brasil & Extras",
+    "subtitle": "Brasileiros na liga, jogos internacionais e curadoria semanal de canais no Brasil.",
+    "playersTitle": "Brasileiros na NFL",
+    "playerNextGame": "Jogo da Semana",
+    "intlTitle": "Série Internacional & Brasil",
+    "curationTitle": "Curadoria Semanal: Onde Assistir (BR)",
+    "curationSubtitle": "Ajuste os canais brasileiros de cada jogo da semana para refletir imediatamente nos cards.",
+    "customTag": "Curado",
+    "saveBtn": "Salvar",
+    "saved": "Salvo!",
+    "resetBtn": "Restaurar automático"
   },
   "common": {
     "loading": "Carregando dados da NFL...",

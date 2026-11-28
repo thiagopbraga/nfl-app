@@ -3,8 +3,11 @@
 from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import Response
 import httpx
+from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.database import get_db
 from app.schemas.nfl import GameDetailResponse, ScoreboardResponse
+from app.services.broadcast_service import load_db_broadcast_overrides
 from app.services.calendar_service import generate_single_game_ics
 from app.services.espn_client import ESPNClient
 
@@ -23,8 +26,10 @@ async def list_games(
     region: str = Query(default="BR", pattern="^(BR|US|br|us)$"),
     lang: str = Query(default="pt-BR"),
     team: str | None = Query(default=None),
+    db: AsyncSession = Depends(get_db),
     client: ESPNClient = Depends(get_espn_client),
 ) -> ScoreboardResponse:
+    db_overrides = await load_db_broadcast_overrides(db)
     try:
         return await client.get_scoreboard(
             season=season,
@@ -33,6 +38,7 @@ async def list_games(
             region=region.upper(),
             lang=lang,
             team=team,
+            db_overrides=db_overrides,
         )
     except httpx.HTTPError as exc:
         raise HTTPException(status_code=502, detail=f"ESPN scoreboard unavailable: {exc}") from exc
@@ -43,10 +49,17 @@ async def get_game_detail(
     game_id: str,
     region: str = Query(default="BR", pattern="^(BR|US|br|us)$"),
     lang: str = Query(default="pt-BR"),
+    db: AsyncSession = Depends(get_db),
     client: ESPNClient = Depends(get_espn_client),
 ) -> GameDetailResponse:
+    db_overrides = await load_db_broadcast_overrides(db)
     try:
-        return await client.get_game_summary(game_id=game_id, region=region.upper(), lang=lang)
+        return await client.get_game_summary(
+            game_id=game_id,
+            region=region.upper(),
+            lang=lang,
+            db_overrides=db_overrides,
+        )
     except httpx.HTTPStatusError as exc:
         if exc.response.status_code == 404:
             raise HTTPException(status_code=404, detail="Game not found") from exc

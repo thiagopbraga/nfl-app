@@ -1,6 +1,7 @@
 """Modelos ORM do banco SQLite/PostgreSQL."""
 
 from app.models.entities import (
+    BroadcastOverride,
     HistoricalGame,
     LeagueMember,
     NewsTranslationCache,
@@ -16,6 +17,7 @@ __all__ = [
     "HistoricalGame",
     "PushSubscription",
     "SentAlertLog",
+    "BroadcastOverride",
     "User",
     "UserPick",
     "PickemLeague",
