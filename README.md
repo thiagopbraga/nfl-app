@@ -75,13 +75,31 @@ npm run dev -- --host 127.0.0.1 --port 5173
 
 Acesse no navegador: `http://127.0.0.1:5173`
 
+Rodar testes automatizados do frontend:
+
+```bash
+cd frontend
+npm run test
+```
+
+### 3. Docker Compose (PostgreSQL + FastAPI + Nginx PWA)
+
+```bash
+docker compose up --build -d
+```
+
+- Frontend PWA: `http://localhost:8080`
+- Backend Swagger: `http://localhost:8000/docs`
+
+Para deploy em produção com HTTPS (**Render + Vercel**), consulte [docs/deploy_guide.md](docs/deploy_guide.md).
+
 ---
 
 ## Principais Funcionalidades Implementadas
 
-- **Central de Jogos & Detalhes:** placares ao vivo/agendados/finalizados, filtro por temporada/semana/fase, *box score*, *linescore* por quarto e *scoring plays*.
-- **Onde Assistir (BR e EUA):** badges e links adaptados para **Brasil** (*NFL Game Pass / DAZN*, *ESPN / Disney+*, *SporTV / ge TV*, *CazéTV*) e **EUA** (*CBS*, *FOX*, *NBC*, *ESPN*, *Prime Video*, etc.).
+- **Central de Jogos & Detalhes:** placares ao vivo/agendados/finalizados, filtro por temporada/semana/fase, *box score*, *linescore* por quarto, *scoring plays* e **Highlights**.
+- **Onde Assistir (BR e EUA):** badges e links adaptados para **Brasil** (*NFL Game Pass / DAZN*, *ESPN / Disney+*, *SporTV / ge TV*, *CazéTV*) e **EUA** (*CBS*, *FOX*, *NBC*, *ESPN*, *Prime Video*, etc.), com curadoria semanal em `/brasil`.
 - **32 Franquias Completas:** página individual com calendário, elenco filtrável por unidade, *injury report*, estatísticas e exportação `.ics`.
 - **Notícias Bilíngues + Tradução/Resumo:** feeds ESPN + RSS (`ge`, `ESPN Brasil`, `ProFootballRumors`) com botão **Traduzir / Resumir em PT-BR** em cache SQLite.
 - **Histórico (`nflreadpy`) & Playoffs:** Super Bowls, campanhas passadas, comparador *Head-to-Head* e *Playoff Picture* (Seeds 1–7 + *In the Hunt*).
-- **Personalização & Engajamento:** `i18n` (`pt-BR` / `en-US`), tema dinâmico do time favorito, **Modo Sem Spoilers**, **Pick'em semanal**, **Glossário bilíngue** e alertas **Web Push PWA**.
+- **Contas JWT, Social Pick'em & Engajamento:** contas de usuário, ligas privadas entre amigos com ranking, `i18n` (`pt-BR` / `en-US`), tema dinâmico do time favorito, **Modo Sem Spoilers**, **Glossário bilíngue**, **NFL Brasil** e worker automático de **Web Push PWA**.

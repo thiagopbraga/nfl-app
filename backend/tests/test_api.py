@@ -16,6 +16,7 @@ from app.api.v1 import push as push_router
 from app.api.v1 import standings as standings_router
 from app.api.v1 import teams as teams_router
 from app.core.cache import cache_store
+from app.core.config import Settings
 from app.core.database import Base
 from app.main import app
 from app.models.entities import HistoricalGame, PushSubscription
@@ -714,3 +715,13 @@ def test_brazil_spotlight_highlights_and_broadcast_curation() -> None:
         res_del = client.delete("/api/v1/broadcasts/overrides/401772001")
         assert res_del.status_code == 200
     app.dependency_overrides.clear()
+
+
+def test_database_url_normalization_for_cloud() -> None:
+    s1 = Settings(database_url="postgres://user:pass@host:5432/dbname")
+    s2 = Settings(database_url="postgresql://user:pass@host:5432/dbname")
+    s3 = Settings(database_url="sqlite+aiosqlite:///./nfl_app.db")
+
+    assert s1.sqlalchemy_database_url == "postgresql+asyncpg://user:pass@host:5432/dbname"
+    assert s2.sqlalchemy_database_url == "postgresql+asyncpg://user:pass@host:5432/dbname"
+    assert s3.sqlalchemy_database_url == "sqlite+aiosqlite:///./nfl_app.db"
