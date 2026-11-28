@@ -134,10 +134,42 @@ export interface TeamScheduleItem {
   result: string | null;
 }
 
+export interface RosterPlayer {
+  id: string;
+  name: string;
+  jersey: string | null;
+  position: string;
+  unit: "offense" | "defense" | "special_teams" | string;
+  age: number | null;
+  height: string | null;
+  weight: string | null;
+  experience: number | null;
+  status: string | null;
+  headshot_url: string | null;
+}
+
+export interface InjuryEntry {
+  player_name: string;
+  position: string;
+  status: string;
+  short_comment: string | null;
+  date: string | null;
+}
+
+export interface TeamSeasonStat {
+  key: string;
+  label: string;
+  value: string;
+  rank: string | null;
+}
+
 export interface TeamDetailResponse {
   team: TeamMeta;
   standing_summary: string | null;
   schedule: TeamScheduleItem[];
+  roster: RosterPlayer[];
+  injuries: InjuryEntry[];
+  stats: TeamSeasonStat[];
 }
 
 export interface NewsItem {
@@ -154,4 +186,20 @@ export interface NewsItem {
 
 export interface NewsResponse {
   items: NewsItem[];
+}
+
+export interface TranslateNewsRequest {
+  article_id: string;
+  title: string;
+  description: string;
+  url?: string;
+}
+
+export interface TranslateNewsResponse {
+  article_id: string;
+  translated_title: string;
+  summary_pt: string;
+  key_points: string[];
+  provider: string;
+  cached: boolean;
 }

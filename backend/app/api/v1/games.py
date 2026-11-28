@@ -1,9 +1,11 @@
 """Endpoints de jogos (Scoreboard semanal e detalhe da partida)."""
 
 from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi.responses import Response
 import httpx
 
 from app.schemas.nfl import GameDetailResponse, ScoreboardResponse
+from app.services.calendar_service import generate_single_game_ics
 from app.services.espn_client import ESPNClient
 
 router = APIRouter(prefix="/games", tags=["Games"])
@@ -51,3 +53,23 @@ async def get_game_detail(
         raise HTTPException(status_code=502, detail=f"ESPN game detail unavailable: {exc}") from exc
     except httpx.HTTPError as exc:
         raise HTTPException(status_code=502, detail=f"ESPN game detail unavailable: {exc}") from exc
+
+
+@router.get("/{game_id}/calendar.ics")
+async def export_game_ics(
+    game_id: str,
+    region: str = Query(default="BR", pattern="^(BR|US|br|us)$"),
+    lang: str = Query(default="pt-BR"),
+    client: ESPNClient = Depends(get_espn_client),
+) -> Response:
+    try:
+        detail = await client.get_game_summary(game_id=game_id, region=region.upper(), lang=lang)
+    except httpx.HTTPError as exc:
+        raise HTTPException(status_code=502, detail=f"ESPN game unavailable: {exc}") from exc
+
+    ics_bytes = generate_single_game_ics(detail.game, lang=lang)
+    return Response(
+        content=ics_bytes,
+        media_type="text/calendar; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="nfl-game-{game_id}.ics"'},
+    )

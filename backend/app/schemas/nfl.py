@@ -136,10 +136,42 @@ class TeamScheduleItem(BaseModel):
     result: str | None = None  # W | L | T
 
 
+class RosterPlayer(BaseModel):
+    id: str
+    name: str
+    jersey: str | None = None
+    position: str
+    unit: str  # offense | defense | special_teams
+    age: int | None = None
+    height: str | None = None
+    weight: str | None = None
+    experience: int | None = None
+    status: str | None = None
+    headshot_url: str | None = None
+
+
+class InjuryEntry(BaseModel):
+    player_name: str
+    position: str
+    status: str
+    short_comment: str | None = None
+    date: str | None = None
+
+
+class TeamSeasonStat(BaseModel):
+    key: str
+    label: str
+    value: str
+    rank: str | None = None
+
+
 class TeamDetailResponse(BaseModel):
     team: TeamMeta
     standing_summary: str | None = None
     schedule: list[TeamScheduleItem] = Field(default_factory=list)
+    roster: list[RosterPlayer] = Field(default_factory=list)
+    injuries: list[InjuryEntry] = Field(default_factory=list)
+    stats: list[TeamSeasonStat] = Field(default_factory=list)
 
 
 class StandingsTeamEntry(BaseModel):
@@ -182,3 +214,19 @@ class NewsItem(BaseModel):
 
 class NewsResponse(BaseModel):
     items: list[NewsItem]
+
+
+class TranslateNewsRequest(BaseModel):
+    article_id: str
+    title: str
+    description: str = ""
+    url: str | None = None
+
+
+class TranslateNewsResponse(BaseModel):
+    article_id: str
+    translated_title: str
+    summary_pt: str
+    key_points: list[str] = Field(default_factory=list)
+    provider: str
+    cached: bool = False

@@ -37,6 +37,8 @@ class AppMetadata(Base):
 
 async def init_db() -> None:
     """Cria as tabelas iniciais caso ainda não existam."""
+    import app.models.entities  # noqa: F401
+
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
 

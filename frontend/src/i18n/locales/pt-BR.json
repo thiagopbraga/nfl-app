@@ -72,23 +72,49 @@
     "scoringPlays": "Jogadas de Pontuação",
     "noStatsYet": "Estatísticas disponíveis após o início da partida.",
     "noScoringPlays": "Nenhuma pontuação registrada ainda.",
-    "venue": "Estádio"
+    "venue": "Estádio",
+    "addToCalendar": "Adicionar ao Calendário (.ics)"
   },
   "teams": {
     "title": "Franquias da NFL",
-    "subtitle": "Todas as 32 equipes divididas por conferência e divisão. Clique na estrela para favoritar.",
+    "subtitle": "Todas as 32 equipes divididas por conferência e divisão. Clique em um time para ver elenco, lesões e calendário.",
     "searchPlaceholder": "Buscar time, cidade ou sigla...",
     "favorite": "Favorito",
     "setFavorite": "Favoritar",
-    "comingSoon": "Elenco, lesões e calendário .ics completo na próxima entrega."
+    "viewTeam": "Ver detalhes"
+  },
+  "teamDetail": {
+    "back": "Voltar para Times",
+    "exportIcs": "Exportar Calendário (.ics)",
+    "tabSchedule": "Calendário",
+    "tabRoster": "Elenco",
+    "tabInjuries": "Lesões",
+    "tabStats": "Estatísticas",
+    "tabNews": "Notícias",
+    "allUnits": "Todos",
+    "offense": "Ataque",
+    "defense": "Defesa",
+    "specialTeams": "Special Teams",
+    "searchPlayer": "Buscar jogador ou posição...",
+    "noInjuries": "Nenhuma lesão listada no momento.",
+    "noStats": "Estatísticas da temporada indisponíveis.",
+    "noSchedule": "Nenhum jogo encontrado no calendário.",
+    "home": "Casa",
+    "away": "Fora",
+    "expYears": "anos"
   },
   "news": {
     "title": "Notícias da NFL",
-    "subtitle": "Cobertura em português e destaques da liga.",
+    "subtitle": "Cobertura em português (ESPN Brasil + ge) e fontes internacionais.",
     "filterAll": "Toda a NFL",
     "filterFavorite": "Meu Time",
     "includeEnglish": "Incluir fontes em inglês (EN)",
-    "readMore": "Ler matéria",
+    "readMore": "Ler matéria original",
+    "translateBtn": "Traduzir / Resumir em PT-BR",
+    "translating": "Traduzindo...",
+    "translatedBadge": "Resumo PT-BR",
+    "cachedBadge": "Cache",
+    "keyPoints": "Pontos-chave",
     "empty": "Nenhuma notícia disponível com os filtros atuais."
   },
   "common": {

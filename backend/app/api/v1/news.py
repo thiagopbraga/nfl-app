@@ -1,9 +1,12 @@
-"""Endpoints de notícias bilíngues da NFL."""
+"""Endpoints de notícias bilíngues da NFL e tradução EN -> PT-BR."""
 
 from fastapi import APIRouter, Depends, Query
+from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.schemas.nfl import NewsResponse
+from app.core.database import get_db
+from app.schemas.nfl import NewsResponse, TranslateNewsRequest, TranslateNewsResponse
 from app.services.espn_client import ESPNClient
+from app.services.translator_service import translate_news_article
 
 router = APIRouter(prefix="/news", tags=["News"])
 
@@ -21,3 +24,11 @@ async def list_news(
     client: ESPNClient = Depends(get_espn_client),
 ) -> NewsResponse:
     return await client.get_news(lang=lang, team=team, limit=limit, include_en=include_en)
+
+
+@router.post("/translate", response_model=TranslateNewsResponse)
+async def translate_news(
+    payload: TranslateNewsRequest,
+    db: AsyncSession = Depends(get_db),
+) -> TranslateNewsResponse:
+    return await translate_news_article(payload, db=db)

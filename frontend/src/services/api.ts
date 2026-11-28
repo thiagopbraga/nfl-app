@@ -5,6 +5,8 @@ import type {
   ScoreboardResponse,
   TeamDetailResponse,
   TeamListResponse,
+  TranslateNewsRequest,
+  TranslateNewsResponse,
 } from "../types/nfl";
 
 const API_BASE = "/api/v1";
@@ -67,4 +69,29 @@ export function fetchNews(params: {
     limit: params.limit ?? 20,
     include_en: params.include_en ?? true,
   });
+}
+
+export async function translateNews(
+  payload: TranslateNewsRequest
+): Promise<TranslateNewsResponse> {
+  const response = await fetch(`${API_BASE}/news/translate`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  if (!response.ok) {
+    throw new Error(`API error (${response.status})`);
+  }
+  return response.json() as Promise<TranslateNewsResponse>;
+}
+
+export function getTeamIcsUrl(abbr: string, lang: string, season?: number): string {
+  const params = new URLSearchParams({ lang });
+  if (season) params.set("season", String(season));
+  return `${API_BASE}/teams/${encodeURIComponent(abbr)}/schedule.ics?${params.toString()}`;
+}
+
+export function getGameIcsUrl(gameId: string, region: RegionCode, lang: string): string {
+  const params = new URLSearchParams({ region, lang });
+  return `${API_BASE}/games/${encodeURIComponent(gameId)}/calendar.ics?${params.toString()}`;
 }

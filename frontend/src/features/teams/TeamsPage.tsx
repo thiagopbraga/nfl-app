@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Search, Star } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { Link } from "react-router-dom";
 import { fetchTeams } from "../../services/api";
 import { usePreferencesStore } from "../../store/usePreferencesStore";
 import type { TeamMeta } from "../../types/nfl";
@@ -87,9 +88,10 @@ export function TeamsPage() {
                 {group.teams.map((team: TeamMeta) => {
                   const isFav = favoriteTeam === team.abbr;
                   return (
-                    <div
+                    <Link
                       key={team.abbr}
-                      className={`flex items-center justify-between gap-3 rounded-xl border p-3 transition ${
+                      to={`/teams/${team.abbr}`}
+                      className={`flex items-center justify-between gap-3 rounded-xl border p-3 transition hover:border-slate-600 ${
                         isFav
                           ? "border-[var(--team-accent)] bg-[var(--team-surface-tint)]"
                           : "border-slate-800 bg-slate-950/60"
@@ -116,7 +118,11 @@ export function TeamsPage() {
 
                       <button
                         type="button"
-                        onClick={() => setFavoriteTeam(isFav ? null : team.abbr)}
+                        onClick={(e) => {
+                          e.preventDefault();
+                          e.stopPropagation();
+                          setFavoriteTeam(isFav ? null : team.abbr);
+                        }}
                         className={`inline-flex shrink-0 items-center gap-1 rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition ${
                           isFav
                             ? "border-amber-400/50 bg-amber-400/15 text-amber-300"
@@ -126,7 +132,7 @@ export function TeamsPage() {
                         <Star className={`h-3.5 w-3.5 ${isFav ? "fill-current" : ""}`} />
                         <span>{isFav ? t("teams.favorite") : t("teams.setFavorite")}</span>
                       </button>
-                    </div>
+                    </Link>
                   );
                 })}
               </div>
@@ -134,8 +140,6 @@ export function TeamsPage() {
           ))}
         </div>
       )}
-
-      <p className="text-center text-xs text-slate-500">{t("teams.comingSoon")}</p>
     </div>
   );
 }

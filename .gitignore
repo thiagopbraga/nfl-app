@@ -18,6 +18,7 @@ dist/
 dist-ssr/
 .vite/
 *.local
+*.tsbuildinfo
 
 # OS / IDE / Logs
 .DS_Store

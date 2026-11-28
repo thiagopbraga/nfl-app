@@ -1,10 +1,121 @@
-import { useQuery } from "@tanstack/react-query";
-import { ExternalLink, Newspaper } from "lucide-react";
+import { useMutation } from "@tanstack/react-query";
+import { ExternalLink, Languages, Newspaper, Sparkles } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { fetchNews } from "../../services/api";
+import { useQuery } from "@tanstack/react-query";
+import { fetchNews, translateNews } from "../../services/api";
 import { usePreferencesStore } from "../../store/usePreferencesStore";
+import type { NewsItem, TranslateNewsResponse } from "../../types/nfl";
 import { formatRelativeDate } from "../../utils/formatDate";
+
+function NewsArticleCard({ item }: { item: NewsItem }) {
+  const { t, i18n } = useTranslation();
+  const [translation, setTranslation] = useState<TranslateNewsResponse | null>(null);
+
+  const mutation = useMutation({
+    mutationFn: () =>
+      translateNews({
+        article_id: item.id,
+        title: item.title,
+        description: item.description,
+        url: item.url,
+      }),
+    onSuccess: (res) => setTranslation(res),
+  });
+
+  const canTranslate = item.language === "en";
+
+  return (
+    <article className="flex flex-col overflow-hidden rounded-2xl border border-slate-800 bg-slate-900/75 transition hover:border-slate-600">
+      <a href={item.url} target="_blank" rel="noreferrer" className="group block">
+        {item.image_url ? (
+          <img
+            src={item.image_url}
+            alt={item.title}
+            className="h-44 w-full object-cover transition duration-300 group-hover:scale-[1.02]"
+            loading="lazy"
+          />
+        ) : (
+          <div className="flex h-44 items-center justify-center bg-slate-800/70">
+            <Newspaper className="h-10 w-10 text-slate-600" />
+          </div>
+        )}
+      </a>
+
+      <div className="flex flex-1 flex-col justify-between p-4">
+        <div className="space-y-2.5">
+          <div className="flex flex-wrap items-center gap-2 text-[11px] font-semibold">
+            <span className="rounded bg-slate-800 px-1.5 py-0.5 text-slate-300 uppercase">
+              {item.language}
+            </span>
+            <span className="text-slate-400">{item.source}</span>
+            <span className="text-slate-500">
+              {formatRelativeDate(item.published_at, i18n.language)}
+            </span>
+          </div>
+
+          <a href={item.url} target="_blank" rel="noreferrer" className="block">
+            <h2 className="text-base font-bold text-white hover:text-[var(--team-accent)]">
+              {translation ? translation.translated_title : item.title}
+            </h2>
+          </a>
+
+          <p className="line-clamp-3 text-xs text-slate-400">
+            {translation ? translation.summary_pt : item.description}
+          </p>
+
+          {translation && (
+            <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3 text-xs">
+              <div className="mb-1.5 flex items-center justify-between gap-2 font-bold text-emerald-300">
+                <span className="inline-flex items-center gap-1">
+                  <Sparkles className="h-3.5 w-3.5" />
+                  {t("news.translatedBadge")}
+                </span>
+                <span className="text-[10px] font-medium text-emerald-200/80">
+                  {translation.provider}
+                  {translation.cached ? ` • ${t("news.cachedBadge")}` : ""}
+                </span>
+              </div>
+              {translation.key_points.length > 0 && (
+                <ul className="list-disc space-y-1 pl-4 text-slate-200">
+                  {translation.key_points.map((pt, idx) => (
+                    <li key={idx}>{pt}</li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
+        </div>
+
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-slate-800/80 pt-3">
+          {canTranslate && !translation ? (
+            <button
+              type="button"
+              onClick={() => mutation.mutate()}
+              disabled={mutation.isPending}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800/90 px-2.5 py-1.5 text-[11px] font-semibold text-slate-200 transition hover:border-[var(--team-accent)] hover:text-white disabled:opacity-60"
+            >
+              <Languages className="h-3.5 w-3.5 text-[var(--team-accent)]" />
+              {mutation.isPending ? t("news.translating") : t("news.translateBtn")}
+            </button>
+          ) : (
+            <span />
+          )}
+
+          <a
+            href={item.url}
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--team-accent)] hover:underline"
+          >
+            <span>{t("news.readMore")}</span>
+            <ExternalLink className="h-3.5 w-3.5" />
+          </a>
+        </div>
+      </div>
+    </article>
+  );
+}
 
 export function NewsPage() {
   const { t, i18n } = useTranslation();
@@ -97,48 +208,7 @@ export function NewsPage() {
       ) : (
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
           {data.items.map((item) => (
-            <a
-              key={item.id}
-              href={item.url}
-              target="_blank"
-              rel="noreferrer"
-              className="group flex flex-col overflow-hidden rounded-2xl border border-slate-800 bg-slate-900/75 transition hover:border-slate-600"
-            >
-              {item.image_url ? (
-                <img
-                  src={item.image_url}
-                  alt={item.title}
-                  className="h-44 w-full object-cover transition duration-300 group-hover:scale-[1.02]"
-                  loading="lazy"
-                />
-              ) : (
-                <div className="flex h-44 items-center justify-center bg-slate-800/70">
-                  <Newspaper className="h-10 w-10 text-slate-600" />
-                </div>
-              )}
-              <div className="flex flex-1 flex-col justify-between p-4">
-                <div>
-                  <div className="mb-2 flex flex-wrap items-center gap-2 text-[11px] font-semibold">
-                    <span className="rounded bg-slate-800 px-1.5 py-0.5 text-slate-300 uppercase">
-                      {item.language}
-                    </span>
-                    <span className="text-slate-400">{item.source}</span>
-                    <span className="text-slate-500">
-                      {formatRelativeDate(item.published_at, i18n.language)}
-                    </span>
-                  </div>
-                  <h2 className="text-base font-bold text-white group-hover:text-[var(--team-accent)]">
-                    {item.title}
-                  </h2>
-                  <p className="mt-2 line-clamp-3 text-xs text-slate-400">{item.description}</p>
-                </div>
-
-                <div className="mt-4 flex items-center justify-between pt-2 text-xs font-semibold text-[var(--team-accent)]">
-                  <span>{t("news.readMore")}</span>
-                  <ExternalLink className="h-3.5 w-3.5" />
-                </div>
-              </div>
-            </a>
+            <NewsArticleCard key={item.id} item={item} />
           ))}
         </div>
       )}

@@ -5,14 +5,20 @@ from typing import Any
 
 from fastapi.testclient import TestClient
 import httpx
+import pytest
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
 from app.api.v1 import games as games_router
 from app.api.v1 import news as news_router
 from app.api.v1 import teams as teams_router
 from app.core.cache import cache_store
+from app.core.database import Base
 from app.main import app
+from app.schemas.nfl import TranslateNewsRequest
 from app.services.broadcast_service import resolve_broadcasts
-from app.services.espn_client import ESPNClient
+from app.services.espn_client import ESPNClient, load_teams_meta
+from app.services.rss_service import parse_rss_content
+from app.services.translator_service import translate_news_article
 
 MOCK_SCOREBOARD: dict[str, Any] = {
     "season": {"year": 2026, "type": 2},
@@ -143,7 +149,97 @@ def _mock_transport(request: httpx.Request) -> httpx.Response:
         return httpx.Response(200, text=json.dumps(MOCK_SCOREBOARD))
     if "summary" in url:
         return httpx.Response(200, text=json.dumps(MOCK_SUMMARY))
-    if "news" in url:
+    if "/teams/12/schedule" in url:
+        return httpx.Response(
+            200,
+            text=json.dumps(
+                {
+                    "events": [
+                        {
+                            "id": "401772001",
+                            "date": "2026-11-27T01:15Z",
+                            "week": {"number": 12},
+                            "seasonType": {"type": 2},
+                            "competitions": [
+                                {
+                                    "status": {"type": {"state": "post", "shortDetail": "Final"}},
+                                    "competitors": [
+                                        {"homeAway": "home", "score": "27", "team": {"abbreviation": "KC"}},
+                                        {"homeAway": "away", "score": "24", "team": {"abbreviation": "BUF"}},
+                                    ],
+                                }
+                            ],
+                        }
+                    ]
+                }
+            ),
+        )
+    if "/teams/12/roster" in url:
+        return httpx.Response(
+            200,
+            text=json.dumps(
+                {
+                    "athletes": [
+                        {
+                            "position": "offense",
+                            "items": [
+                                {
+                                    "id": "3139477",
+                                    "fullName": "Patrick Mahomes",
+                                    "jersey": "15",
+                                    "position": {"abbreviation": "QB"},
+                                    "age": 31,
+                                    "displayHeight": "6' 2\"",
+                                    "displayWeight": "225 lbs",
+                                    "experience": {"years": 10},
+                                    "status": {"name": "Active"},
+                                    "injuries": [
+                                        {"status": "Questionable", "shortComment": "Ankle limited", "date": "2026-11-26"}
+                                    ],
+                                }
+                            ],
+                        }
+                    ]
+                }
+            ),
+        )
+    if "/teams/12/statistics" in url:
+        return httpx.Response(
+            200,
+            text=json.dumps(
+                {
+                    "results": {
+                        "stats": {
+                            "categories": [
+                                {
+                                    "stats": [
+                                        {
+                                            "name": "totalPointsPerGame",
+                                            "displayName": "Points Per Game",
+                                            "displayValue": "28.4",
+                                            "rankDisplayValue": "3rd",
+                                        }
+                                    ]
+                                }
+                            ]
+                        }
+                    }
+                }
+            ),
+        )
+    if "/teams/12" in url:
+        return httpx.Response(
+            200,
+            text=json.dumps(
+                {
+                    "team": {
+                        "standingSummary": "1st in AFC West",
+                        "record": {"items": [{"summary": "9-2"}]},
+                    }
+                }
+            ),
+        )
+    if "news" in url and "rss" not in url:
         return httpx.Response(200, text=json.dumps(MOCK_NEWS_PT))
     if "standings" in url:
         return httpx.Response(200, text=json.dumps({"children": []}))
@@ -225,3 +321,75 @@ def test_news_endpoint() -> None:
     items = res.json()["items"]
     assert len(items) == 1
     assert "KC" in items[0]["team_abbrs"]
+
+
+def test_team_detail_and_ics_exports() -> None:
+    cache_store.clear()
+    app.dependency_overrides[teams_router.get_espn_client] = _mock_espn_client
+    app.dependency_overrides[games_router.get_espn_client] = _mock_espn_client
+    with TestClient(app) as client:
+        res_team = client.get("/api/v1/teams/KC")
+        res_team_ics = client.get("/api/v1/teams/KC/schedule.ics?lang=pt-BR")
+        res_game_ics = client.get("/api/v1/games/401772001/calendar.ics?lang=pt-BR")
+    app.dependency_overrides.clear()
+
+    assert res_team.status_code == 200
+    data = res_team.json()
+    assert data["team"]["abbr"] == "KC"
+    assert len(data["roster"]) == 1
+    assert data["roster"][0]["name"] == "Patrick Mahomes"
+    assert len(data["injuries"]) == 1
+    assert len(data["stats"]) == 1
+
+    assert res_team_ics.status_code == 200
+    assert "BEGIN:VCALENDAR" in res_team_ics.text
+    assert "NFL Semana 12" in res_team_ics.text
+
+    assert res_game_ics.status_code == 200
+    assert "BEGIN:VCALENDAR" in res_game_ics.text
+    assert "BUF @ KC" in res_game_ics.text
+
+
+def test_rss_parser_detects_teams() -> None:
+    xml = """<?xml version="1.0" encoding="UTF-8"?>
+    <rss version="2.0"><channel><title>NFL</title>
+    <item>
+      <title>Chiefs and Bills battle for AFC top seed</title>
+      <link>https://example.com/nfl/1</link>
+      <description>&lt;p&gt;Patrick Mahomes leads Kansas City.&lt;/p&gt;</description>
+      <pubDate>Thu, 26 Nov 2026 12:00:00 GMT</pubDate>
+    </item>
+    </channel></rss>"""
+    items = parse_rss_content(xml, source="TestRSS", language="en", teams=load_teams_meta())
+    assert len(items) == 1
+    assert "KC" in items[0].team_abbrs
+    assert "BUF" in items[0].team_abbrs
+
+
+@pytest.mark.asyncio
+async def test_news_translation_and_sqlite_cache() -> None:
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    async with engine.begin() as conn:
+        await conn.run_sync(Base.metadata.create_all)
+    session_factory = async_sessionmaker(bind=engine, class_=AsyncSession, expire_on_commit=False)
+
+    def _gtx_mock(request: httpx.Request) -> httpx.Response:
+        q = request.url.params.get("q", "")
+        translated = "Chiefs vencem Bills na prorrogação" if "Chiefs" in q else "Resumo da vitória."
+        return httpx.Response(200, text=json.dumps([[[translated, q, None, None]]]))
+
+    req = TranslateNewsRequest(
+        article_id="art-test-1",
+        title="Chiefs beat Bills in overtime",
+        description="Summary of the win.",
+    )
+    async with session_factory() as db:
+        first = await translate_news_article(req, db=db, transport=httpx.MockTransport(_gtx_mock))
+        second = await translate_news_article(req, db=db, transport=httpx.MockTransport(_gtx_mock))
+
+    await engine.dispose()
+    assert first.cached is False
+    assert first.provider == "google-gtx"
+    assert "Chiefs vencem" in first.translated_title
+    assert second.cached is True
+    assert second.translated_title == first.translated_title

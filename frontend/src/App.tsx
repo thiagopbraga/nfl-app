@@ -6,6 +6,7 @@ import { GameDetailPage } from "./features/games/GameDetailPage";
 import { GamesPage } from "./features/games/GamesPage";
 import { HomePage } from "./features/home/HomePage";
 import { NewsPage } from "./features/news/NewsPage";
+import { TeamDetailPage } from "./features/teams/TeamDetailPage";
 import { TeamsPage } from "./features/teams/TeamsPage";
 
 const queryClient = new QueryClient({
@@ -28,6 +29,7 @@ export function App() {
               <Route path="/games" element={<GamesPage />} />
               <Route path="/games/:gameId" element={<GameDetailPage />} />
               <Route path="/teams" element={<TeamsPage />} />
+              <Route path="/teams/:abbr" element={<TeamDetailPage />} />
               <Route path="/news" element={<NewsPage />} />
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>

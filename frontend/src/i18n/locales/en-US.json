@@ -72,15 +72,36 @@
     "scoringPlays": "Scoring Plays",
     "noStatsYet": "Stats will appear once the game kicks off.",
     "noScoringPlays": "No scoring plays recorded yet.",
-    "venue": "Venue"
+    "venue": "Venue",
+    "addToCalendar": "Add to Calendar (.ics)"
   },
   "teams": {
     "title": "NFL Franchises",
-    "subtitle": "All 32 teams organized by conference and division. Click the star to favorite.",
+    "subtitle": "All 32 teams organized by conference and division. Click any team for roster, injuries, and schedule.",
     "searchPlaceholder": "Search team, city, or abbr...",
     "favorite": "Favorite",
     "setFavorite": "Favorite",
-    "comingSoon": "Full roster, injury report, and .ics calendar export coming in the next milestone."
+    "viewTeam": "View details"
+  },
+  "teamDetail": {
+    "back": "Back to Teams",
+    "exportIcs": "Export Schedule (.ics)",
+    "tabSchedule": "Schedule",
+    "tabRoster": "Roster",
+    "tabInjuries": "Injuries",
+    "tabStats": "Team Stats",
+    "tabNews": "News",
+    "allUnits": "All",
+    "offense": "Offense",
+    "defense": "Defense",
+    "specialTeams": "Special Teams",
+    "searchPlayer": "Search player or position...",
+    "noInjuries": "No injuries currently listed.",
+    "noStats": "Season stats unavailable right now.",
+    "noSchedule": "No schedule games found.",
+    "home": "Home",
+    "away": "Away",
+    "expYears": "yrs"
   },
   "news": {
     "title": "NFL News",
@@ -88,7 +109,12 @@
     "filterAll": "All NFL",
     "filterFavorite": "My Team",
     "includeEnglish": "Include English sources (EN)",
-    "readMore": "Read article",
+    "readMore": "Read original article",
+    "translateBtn": "Translate / Summarize to PT-BR",
+    "translating": "Translating...",
+    "translatedBadge": "PT-BR Summary",
+    "cachedBadge": "Cached",
+    "keyPoints": "Key Takeaways",
     "empty": "No news items available for the current filters."
   },
   "common": {

@@ -14,9 +14,11 @@ from app.schemas.nfl import (
     GameCard,
     GameDetailResponse,
     GameLeader,
+    InjuryEntry,
     LinescorePeriod,
     NewsItem,
     NewsResponse,
+    RosterPlayer,
     ScoreboardResponse,
     ScoringPlay,
     StandingsDivision,
@@ -26,10 +28,12 @@ from app.schemas.nfl import (
     TeamListResponse,
     TeamMeta,
     TeamScheduleItem,
+    TeamSeasonStat,
     TeamStatRow,
     WeekOption,
 )
 from app.services.broadcast_service import resolve_broadcasts
+from app.services.rss_service import fetch_rss_news
 
 DATA_DIR = Path(__file__).resolve().parent.parent / "data"
 SITE_API_BASE = "https://site.api.espn.com/apis/site/v2/sports/football/nfl"
@@ -441,6 +445,9 @@ class ESPNClient:
         team_meta = meta.model_copy()
         standing_summary: str | None = None
         schedule: list[TeamScheduleItem] = []
+        roster: list[RosterPlayer] = []
+        injuries: list[InjuryEntry] = []
+        stats: list[TeamSeasonStat] = []
 
         try:
             team_raw = await self._get_json(f"{SITE_API_BASE}/teams/{meta.espn_id}")
@@ -499,7 +506,99 @@ class ESPNClient:
         except Exception:
             pass
 
-        detail = TeamDetailResponse(team=team_meta, standing_summary=standing_summary, schedule=schedule)
+        try:
+            roster_raw = await self._get_json(f"{SITE_API_BASE}/teams/{meta.espn_id}/roster")
+            seen_player_ids: set[str] = set()
+            for group in roster_raw.get("athletes") or []:
+                raw_unit = str(group.get("position") or "offense").lower()
+                if "def" in raw_unit:
+                    unit = "defense"
+                elif "spec" in raw_unit:
+                    unit = "special_teams"
+                else:
+                    unit = "offense"
+
+                athletes_list = group.get("items") if isinstance(group, dict) and "items" in group else [group]
+                for ath in athletes_list or []:
+                    pid = str(ath.get("id") or "")
+                    if not pid or pid in seen_player_ids:
+                        continue
+                    seen_player_ids.add(pid)
+                    pos = ((ath.get("position") or {}).get("abbreviation")) or "-"
+                    exp_raw = (ath.get("experience") or {}).get("years")
+                    status_name = ((ath.get("status") or {}).get("name"))
+                    headshot = ((ath.get("headshot") or {}).get("href"))
+                    roster.append(
+                        RosterPlayer(
+                            id=pid,
+                            name=str(ath.get("fullName") or ath.get("displayName") or ""),
+                            jersey=str(ath.get("jersey")) if ath.get("jersey") is not None else None,
+                            position=str(pos),
+                            unit=unit,
+                            age=ath.get("age"),
+                            height=ath.get("displayHeight"),
+                            weight=ath.get("displayWeight"),
+                            experience=int(exp_raw) if exp_raw is not None else None,
+                            status=status_name,
+                            headshot_url=headshot,
+                        )
+                    )
+                    for inj in ath.get("injuries") or []:
+                        injuries.append(
+                            InjuryEntry(
+                                player_name=str(ath.get("fullName") or ath.get("displayName") or ""),
+                                position=str(pos),
+                                status=str(inj.get("status") or "Questionable"),
+                                short_comment=inj.get("shortComment") or inj.get("longComment"),
+                                date=inj.get("date"),
+                            )
+                        )
+        except Exception:
+            pass
+
+        try:
+            stats_raw = await self._get_json(f"{SITE_API_BASE}/teams/{meta.espn_id}/statistics")
+            categories = ((stats_raw.get("results") or {}).get("stats") or {}).get("categories") or []
+            preferred_keys = {
+                "totalPointsPerGame",
+                "totalYardsPerGame",
+                "netPassingYardsPerGame",
+                "rushingYardsPerGame",
+                "thirdDownConvPct",
+                "redzoneScoringPct",
+                "sacks",
+                "interceptions",
+                "turnovers",
+                "fumblesLost",
+            }
+            seen_stat_keys: set[str] = set()
+            for cat in categories:
+                for st in cat.get("stats") or []:
+                    skey = str(st.get("name") or "")
+                    if not skey or skey in seen_stat_keys:
+                        continue
+                    if skey in preferred_keys or len(stats) < 12:
+                        seen_stat_keys.add(skey)
+                        rank_val = st.get("rankDisplayValue")
+                        stats.append(
+                            TeamSeasonStat(
+                                key=skey,
+                                label=str(st.get("displayName") or skey),
+                                value=str(st.get("displayValue") or st.get("value") or "0"),
+                                rank=str(rank_val) if rank_val else None,
+                            )
+                        )
+        except Exception:
+            pass
+
+        detail = TeamDetailResponse(
+            team=team_meta,
+            standing_summary=standing_summary,
+            schedule=schedule,
+            roster=roster,
+            injuries=injuries,
+            stats=stats[:12],
+        )
         cache_store.set("teams", cache_key, detail)
         return detail
 
@@ -643,17 +742,25 @@ class ESPNClient:
         collected: list[NewsItem] = []
         seen_keys: set[str] = set()
 
+        def _add_item(item: NewsItem, force_team: bool = False) -> None:
+            dedupe_url = item.url.strip().lower()
+            dedupe_title = item.title.strip().lower()
+            if dedupe_url in seen_keys or dedupe_title in seen_keys:
+                return
+            if norm_team and not force_team and norm_team not in item.team_abbrs:
+                return
+            seen_keys.add(dedupe_url)
+            seen_keys.add(dedupe_title)
+            if force_team and team_meta and team_meta.abbr not in item.team_abbrs:
+                item.team_abbrs.append(team_meta.abbr)
+            collected.append(item)
+
         if is_pt:
             try:
                 pt_params = {**base_params, "lang": "pt", "region": "br"}
                 pt_raw = await self._get_json(f"{SITE_API_BASE}/news", params=pt_params)
                 for item in self._parse_news_articles(pt_raw, language="pt"):
-                    dedupe = item.url or item.title
-                    if dedupe not in seen_keys:
-                        seen_keys.add(dedupe)
-                        if team_meta and team_meta.abbr not in item.team_abbrs:
-                            item.team_abbrs.append(team_meta.abbr)
-                        collected.append(item)
+                    _add_item(item, force_team=bool(team_meta))
             except Exception:
                 pass
 
@@ -662,14 +769,21 @@ class ESPNClient:
                 en_params = {**base_params, "lang": "en", "region": "us"}
                 en_raw = await self._get_json(f"{SITE_API_BASE}/news", params=en_params)
                 for item in self._parse_news_articles(en_raw, language="en"):
-                    dedupe = item.url or item.title
-                    if dedupe not in seen_keys:
-                        seen_keys.add(dedupe)
-                        if team_meta and team_meta.abbr not in item.team_abbrs:
-                            item.team_abbrs.append(team_meta.abbr)
-                        collected.append(item)
+                    _add_item(item, force_team=bool(team_meta))
             except Exception:
                 pass
+
+        try:
+            rss_items = await fetch_rss_news(
+                teams=load_teams_meta(),
+                lang=lang,
+                include_en=include_en,
+                transport=self._transport,
+            )
+            for item in rss_items:
+                _add_item(item, force_team=False)
+        except Exception:
+            pass
 
         collected.sort(key=lambda x: x.published_at, reverse=True)
         response = NewsResponse(items=collected[:limit])

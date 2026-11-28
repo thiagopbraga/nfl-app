@@ -1,10 +1,10 @@
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft, MapPin, Tv } from "lucide-react";
+import { ArrowLeft, CalendarPlus, MapPin, Tv } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Link, useParams } from "react-router-dom";
 import { BroadcastBadges } from "../../components/BroadcastBadges";
 import { SpoilerScore } from "../../components/SpoilerScore";
-import { fetchGameDetail } from "../../services/api";
+import { fetchGameDetail, getGameIcsUrl } from "../../services/api";
 import { usePreferencesStore } from "../../store/usePreferencesStore";
 import { formatGameDateTime } from "../../utils/formatDate";
 
@@ -50,13 +50,24 @@ export function GameDetailPage() {
 
   return (
     <div className="space-y-6">
-      <Link
-        to="/games"
-        className="inline-flex items-center gap-2 text-sm font-semibold text-slate-400 transition hover:text-white"
-      >
-        <ArrowLeft className="h-4 w-4" />
-        {t("gameDetail.back")}
-      </Link>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <Link
+          to="/games"
+          className="inline-flex items-center gap-2 text-sm font-semibold text-slate-400 transition hover:text-white"
+        >
+          <ArrowLeft className="h-4 w-4" />
+          {t("gameDetail.back")}
+        </Link>
+
+        <a
+          href={getGameIcsUrl(game.id, region, i18n.language)}
+          download
+          className="inline-flex items-center gap-2 rounded-xl border border-slate-700 bg-slate-900 px-3.5 py-2 text-xs font-semibold text-white transition hover:border-[var(--team-accent)]"
+        >
+          <CalendarPlus className="h-4 w-4 text-[var(--team-accent)]" />
+          {t("gameDetail.addToCalendar")}
+        </a>
+      </div>
 
       {/* Matchup Header */}
       <section className="rounded-3xl border border-slate-800 bg-slate-900/80 p-6">
