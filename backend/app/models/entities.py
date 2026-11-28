@@ -41,3 +41,23 @@ class HistoricalGame(Base):
     home_score: Mapped[int | None] = mapped_column(Integer, nullable=True)
     stadium: Mapped[str | None] = mapped_column(String(150), nullable=True)
     overtime: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+
+
+class PushSubscription(Base):
+    """Assinatura anônima PWA Web Push e preferências de alertas por time."""
+
+    __tablename__ = "push_subscriptions"
+
+    endpoint: Mapped[str] = mapped_column(String(500), primary_key=True)
+    p256dh: Mapped[str] = mapped_column(String(255), nullable=False)
+    auth: Mapped[str] = mapped_column(String(255), nullable=False)
+    favorite_team: Mapped[str | None] = mapped_column(String(8), nullable=True)
+    locale: Mapped[str] = mapped_column(String(16), nullable=False, default="pt-BR")
+    notify_kickoff: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    notify_news: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    notify_final: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        default=lambda: datetime.now(timezone.utc),
+        nullable=False,
+    )

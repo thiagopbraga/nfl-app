@@ -504,3 +504,50 @@ async def test_history_super_bowls_and_h2h() -> None:
     assert h2h.team_a_wins == 2
     assert h2h.team_b_wins == 0
     assert h2h.playoff_games_count == 1
+
+
+def test_glossary_and_push_endpoints() -> None:
+    with TestClient(app) as client:
+        res_pt = client.get("/api/v1/glossary?lang=pt-BR&category=scoring")
+        res_en = client.get("/api/v1/glossary?lang=en-US&q=quarterback")
+        res_vapid = client.get("/api/v1/push/vapid-public-key")
+        res_sub = client.post(
+            "/api/v1/push/subscribe",
+            json={
+                "endpoint": "https://push.example.com/sub/123",
+                "keys": {"p256dh": "key1", "auth": "auth1"},
+                "favorite_team": "KC",
+                "locale": "pt-BR",
+                "notify_kickoff": True,
+                "notify_news": True,
+                "notify_final": False,
+            },
+        )
+        res_pref = client.patch(
+            "/api/v1/push/preferences",
+            json={
+                "endpoint": "https://push.example.com/sub/123",
+                "favorite_team": "PHI",
+                "notify_final": True,
+            },
+        )
+        res_del = client.delete("/api/v1/push/subscribe", params={"endpoint": "https://push.example.com/sub/123"})
+
+    assert res_pt.status_code == 200
+    assert any("Touchdown" in item["term"] for item in res_pt.json()["items"])
+
+    assert res_en.status_code == 200
+    assert len(res_en.json()["items"]) >= 1
+
+    assert res_vapid.status_code == 200
+    assert "configured" in res_vapid.json()
+
+    assert res_sub.status_code == 200
+    assert res_sub.json()["favorite_team"] == "KC"
+
+    assert res_pref.status_code == 200
+    assert res_pref.json()["favorite_team"] == "PHI"
+    assert res_pref.json()["notify_final"] is True
+
+    assert res_del.status_code == 200
+    assert res_del.json()["status"] == "unsubscribed"

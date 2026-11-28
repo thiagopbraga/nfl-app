@@ -328,3 +328,20 @@ export interface HeadToHeadResponse {
   playoff_games_count: number;
   games: HistoricalGameItem[];
 }
+
+export interface GlossaryEntry {
+  id: string;
+  term: string;
+  category: string;
+  definition: string;
+  example: string;
+}
+
+export interface GlossaryResponse {
+  items: GlossaryEntry[];
+}
+
+export interface PushVapidKeyResponse {
+  configured: boolean;
+  public_key: string | null;
+}

@@ -4,9 +4,11 @@ import { Layout } from "./components/Layout";
 import { TeamThemeProvider } from "./components/TeamThemeProvider";
 import { GameDetailPage } from "./features/games/GameDetailPage";
 import { GamesPage } from "./features/games/GamesPage";
+import { GlossaryPage } from "./features/glossary/GlossaryPage";
 import { HistoryPage } from "./features/history/HistoryPage";
 import { HomePage } from "./features/home/HomePage";
 import { NewsPage } from "./features/news/NewsPage";
+import { PickemPage } from "./features/pickem/PickemPage";
 import { PlayoffsPage } from "./features/playoffs/PlayoffsPage";
 import { TeamDetailPage } from "./features/teams/TeamDetailPage";
 import { TeamsPage } from "./features/teams/TeamsPage";
@@ -35,6 +37,8 @@ export function App() {
               <Route path="/playoffs" element={<PlayoffsPage />} />
               <Route path="/history" element={<HistoryPage />} />
               <Route path="/news" element={<NewsPage />} />
+              <Route path="/pickem" element={<PickemPage />} />
+              <Route path="/glossary" element={<GlossaryPage />} />
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
           </Layout>

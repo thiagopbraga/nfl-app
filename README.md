@@ -58,6 +58,13 @@ uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
 
 Documentação interativa da API (Swagger): `http://127.0.0.1:8000/docs`
 
+Rodar testes automatizados do backend:
+
+```bash
+cd backend
+.venv/bin/pytest -v
+```
+
 ### 2. Frontend (Vite + React PWA)
 
 ```bash
@@ -67,3 +74,14 @@ npm run dev -- --host 127.0.0.1 --port 5173
 ```
 
 Acesse no navegador: `http://127.0.0.1:5173`
+
+---
+
+## Principais Funcionalidades Implementadas
+
+- **Central de Jogos & Detalhes:** placares ao vivo/agendados/finalizados, filtro por temporada/semana/fase, *box score*, *linescore* por quarto e *scoring plays*.
+- **Onde Assistir (BR e EUA):** badges e links adaptados para **Brasil** (*NFL Game Pass / DAZN*, *ESPN / Disney+*, *SporTV / ge TV*, *CazéTV*) e **EUA** (*CBS*, *FOX*, *NBC*, *ESPN*, *Prime Video*, etc.).
+- **32 Franquias Completas:** página individual com calendário, elenco filtrável por unidade, *injury report*, estatísticas e exportação `.ics`.
+- **Notícias Bilíngues + Tradução/Resumo:** feeds ESPN + RSS (`ge`, `ESPN Brasil`, `ProFootballRumors`) com botão **Traduzir / Resumir em PT-BR** em cache SQLite.
+- **Histórico (`nflreadpy`) & Playoffs:** Super Bowls, campanhas passadas, comparador *Head-to-Head* e *Playoff Picture* (Seeds 1–7 + *In the Hunt*).
+- **Personalização & Engajamento:** `i18n` (`pt-BR` / `en-US`), tema dinâmico do time favorito, **Modo Sem Spoilers**, **Pick'em semanal**, **Glossário bilíngue** e alertas **Web Push PWA**.

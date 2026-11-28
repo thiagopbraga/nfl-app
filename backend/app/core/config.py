@@ -11,6 +11,9 @@ class Settings(BaseSettings):
     cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
     espn_timeout_seconds: float = 12.0
     gemini_api_key: str = ""
+    vapid_public_key: str = ""
+    vapid_private_key: str = ""
+    vapid_subject: str = "mailto:admin@gridironhub.local"
 
     model_config = SettingsConfigDict(
         env_file=".env",

@@ -9,7 +9,10 @@
     "teams": "Times",
     "playoffs": "Playoffs",
     "history": "Histórico",
-    "news": "Notícias"
+    "news": "Notícias",
+    "pickem": "Pick'em",
+    "glossary": "Glossário",
+    "more": "Mais"
   },
   "header": {
     "spoilerFree": "Sem Spoilers",
@@ -149,6 +152,47 @@
     "gamesPlayed": "jogos",
     "recentMatchups": "Confrontos Encontrados",
     "noMatchups": "Nenhum confronto encontrado nesse período."
+  },
+  "pickem": {
+    "title": "Bolão / Palpites da Semana (Pick'em)",
+    "subtitle": "Escolha seus vencedores antes do kickoff, acompanhe seu aproveitamento e compartilhe.",
+    "copySummary": "Copiar Resumo dos Palpites",
+    "copied": "Resumo Copiado!",
+    "record": "Desempenho",
+    "correct": "Acertos",
+    "wrong": "Erros",
+    "pending": "Pendentes",
+    "accuracy": "Aproveitamento",
+    "tapToPick": "Clique para palpitar"
+  },
+  "glossary": {
+    "title": "Glossário da NFL",
+    "subtitle": "Guia rápido bilíngue com regras, pontuações, posições, faltas e playoffs.",
+    "searchPlaceholder": "Buscar termo (ex: Down, Sack, Red Zone)...",
+    "example": "Exemplo",
+    "empty": "Nenhum termo encontrado.",
+    "cat_all": "Todos",
+    "cat_rules": "Regras",
+    "cat_scoring": "Pontuação",
+    "cat_positions": "Posições",
+    "cat_penalties": "Faltas",
+    "cat_playoffs": "Playoffs"
+  },
+  "notifications": {
+    "title": "Alertas do Time Favorito",
+    "subtitle": "Configure notificações para {{team}} neste navegador.",
+    "prefKickoff": "Lembrete antes do Kickoff",
+    "prefNews": "Novas notícias do time",
+    "prefFinal": "Placar final da partida",
+    "enableBtn": "Ativar Notificações",
+    "updateBtn": "Salvar Preferências",
+    "testBtn": "Enviar Teste",
+    "unsupported": "Este navegador não suporta notificações.",
+    "denied": "Permissão de notificação negada no navegador.",
+    "enabledSuccess": "Notificações ativadas neste navegador!",
+    "enableFirst": "Ative as notificações primeiro para testar.",
+    "testBody": "Alertas ativos para {{team}} no Gridiron Hub!",
+    "testSent": "Notificação de teste enviada!"
   },
   "common": {
     "loading": "Carregando dados da NFL...",

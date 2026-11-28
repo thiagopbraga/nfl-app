@@ -9,7 +9,10 @@
     "teams": "Teams",
     "playoffs": "Playoffs",
     "history": "History",
-    "news": "News"
+    "news": "News",
+    "pickem": "Pick'em",
+    "glossary": "Glossary",
+    "more": "More"
   },
   "header": {
     "spoilerFree": "Spoiler-Free",
@@ -149,6 +152,47 @@
     "gamesPlayed": "games",
     "recentMatchups": "Matchup History",
     "noMatchups": "No matchups found in this timeframe."
+  },
+  "pickem": {
+    "title": "Weekly Pick'em",
+    "subtitle": "Pick winners before kickoff, track your accuracy, and share your picks.",
+    "copySummary": "Copy Picks Summary",
+    "copied": "Copied!",
+    "record": "Record",
+    "correct": "Correct",
+    "wrong": "Wrong",
+    "pending": "Pending",
+    "accuracy": "Accuracy",
+    "tapToPick": "Tap to pick"
+  },
+  "glossary": {
+    "title": "NFL Glossary",
+    "subtitle": "Bilingual quick guide covering rules, scoring, positions, penalties, and playoffs.",
+    "searchPlaceholder": "Search term (e.g. Down, Sack, Red Zone)...",
+    "example": "Example",
+    "empty": "No terms found.",
+    "cat_all": "All",
+    "cat_rules": "Rules",
+    "cat_scoring": "Scoring",
+    "cat_positions": "Positions",
+    "cat_penalties": "Penalties",
+    "cat_playoffs": "Playoffs"
+  },
+  "notifications": {
+    "title": "Favorite Team Alerts",
+    "subtitle": "Configure browser notifications for {{team}}.",
+    "prefKickoff": "Kickoff reminder",
+    "prefNews": "Breaking team news",
+    "prefFinal": "Final game score",
+    "enableBtn": "Enable Notifications",
+    "updateBtn": "Save Preferences",
+    "testBtn": "Send Test",
+    "unsupported": "This browser does not support notifications.",
+    "denied": "Notification permission was denied.",
+    "enabledSuccess": "Browser notifications enabled!",
+    "enableFirst": "Enable notifications first before testing.",
+    "testBody": "Alerts are active for {{team}} on Gridiron Hub!",
+    "testSent": "Test notification sent!"
   },
   "common": {
     "loading": "Loading NFL data...",

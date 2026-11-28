@@ -1,0 +1,392 @@
+[
+  {
+    "id": "down",
+    "term": "Down (Descida)",
+    "category": "rules",
+    "pt": {
+      "term": "Down (Descida)",
+      "definition": "O ataque tem até 4 tentativas (downs) para avançar pelo menos 10 jardas.",
+      "example": "1st & 10 significa primeira descida faltando 10 jardas para renovar."
+    },
+    "en": {
+      "term": "Down",
+      "definition": "The offense gets 4 attempts (downs) to gain at least 10 yards.",
+      "example": "1st & 10 means first down with 10 yards needed for a new set of downs."
+    }
+  },
+  {
+    "id": "first_down",
+    "term": "First Down",
+    "category": "rules",
+    "pt": {
+      "term": "First Down (Primeira Descida)",
+      "definition": "Quando o ataque avança 10 ou mais jardas dentro das 4 tentativas e ganha mais 4 novas descidas.",
+      "example": "Uma corrida de 12 jardas na 3ª descida garante um novo First Down."
+    },
+    "en": {
+      "term": "First Down",
+      "definition": "Gaining 10+ yards within 4 plays resets the count to a new set of 4 downs.",
+      "example": "A 12-yard run on 3rd down moves the chains for a First Down."
+    }
+  },
+  {
+    "id": "punt",
+    "term": "Punt",
+    "category": "rules",
+    "pt": {
+      "term": "Punt",
+      "definition": "Chute de devolução normalmente usado na 4ª descida quando o time está longe do Field Goal e quer empurrar o rival para trás.",
+      "example": "Na 4th & 8 no próprio campo, o punter chuta a bola para longe da própria end zone."
+    },
+    "en": {
+      "term": "Punt",
+      "definition": "A kick typically executed on 4th down to surrender possession and pin the opponent deep in their own territory.",
+      "example": "On 4th & 8 from their own 30, the team punts to flip field position."
+    }
+  },
+  {
+    "id": "turnover",
+    "term": "Turnover",
+    "category": "rules",
+    "pt": {
+      "term": "Turnover",
+      "definition": "Perda da posse de bola pelo ataque para a defesa, por meio de interceptação ou fumble recuperado.",
+      "example": "Um passe interceptado na red zone gera um turnover crucial."
+    },
+    "en": {
+      "term": "Turnover",
+      "definition": "When the offense loses possession to the defense via interception or lost fumble.",
+      "example": "Throwing an interception in the red zone results in a costly turnover."
+    }
+  },
+  {
+    "id": "fumble",
+    "term": "Fumble",
+    "category": "rules",
+    "pt": {
+      "term": "Fumble",
+      "definition": "Quando o jogador com a posse deixa a bola cair antes de ser derrubado (joelho/cotovelo no chão).",
+      "example": "O running back sofreu um fumble após o tackle e a defesa recuperou."
+    },
+    "en": {
+      "term": "Fumble",
+      "definition": "When a ball carrier drops the football before being ruled down by contact.",
+      "example": "The defender punched the ball loose, causing a fumble recovered by the defense."
+    }
+  },
+  {
+    "id": "interception",
+    "term": "Interception (Interceptação)",
+    "category": "rules",
+    "pt": {
+      "term": "Interception (Interceptação)",
+      "definition": "Quando um defensor agarra um passe do quarterback adversário antes que a bola toque o chão.",
+      "example": "O cornerback leu a rota e conseguiu a interceptação."
+    },
+    "en": {
+      "term": "Interception",
+      "definition": "When a defensive player catches a forward pass thrown by the opposing quarterback.",
+      "example": "The cornerback jumped the route for a game-sealing interception."
+    }
+  },
+  {
+    "id": "sack",
+    "term": "Sack",
+    "category": "rules",
+    "pt": {
+      "term": "Sack",
+      "definition": "Quando a defesa derruba o quarterback atrás da linha de scrimmage antes que ele consiga lançar a bola.",
+      "example": "O edge rusher superou o tackle e derrubou o QB para perda de 8 jardas."
+    },
+    "en": {
+      "term": "Sack",
+      "definition": "Tackling the quarterback behind the line of scrimmage before a pass is thrown.",
+      "example": "The pass rusher notched a sack for an 8-yard loss on 3rd down."
+    }
+  },
+  {
+    "id": "red_zone",
+    "term": "Red Zone",
+    "category": "rules",
+    "pt": {
+      "term": "Red Zone",
+      "definition": "Faixa final do campo entre a linha de 20 jardas da defesa e a end zone.",
+      "example": "Times eficientes na Red Zone convertem visitas em touchdowns em vez de field goals."
+    },
+    "en": {
+      "term": "Red Zone",
+      "definition": "The area between the opponent's 20-yard line and the goal line.",
+      "example": "Top offenses score touchdowns on over 65% of their red zone trips."
+    }
+  },
+  {
+    "id": "touchdown",
+    "term": "Touchdown (6 pts)",
+    "category": "scoring",
+    "pt": {
+      "term": "Touchdown (6 pts)",
+      "definition": "Principal pontuação do jogo (6 pontos), conquistada ao entrar com a bola ou recebê-la dentro da end zone adversária.",
+      "example": "Após o touchdown de 6 pontos, o time tenta o Extra Point (+1) ou conversão de 2 pontos (+2)."
+    },
+    "en": {
+      "term": "Touchdown (6 pts)",
+      "definition": "Worth 6 points, scored by carrying or catching the ball inside the opponent's end zone.",
+      "example": "After a touchdown, the team attempts a 1-point kick or a 2-point conversion."
+    }
+  },
+  {
+    "id": "field_goal",
+    "term": "Field Goal (3 pts)",
+    "category": "scoring",
+    "pt": {
+      "term": "Field Goal (3 pts)",
+      "definition": "Chute que vale 3 pontos quando a bola passa entre as traves amarelas em forma de Y.",
+      "example": "Sem conseguir o touchdown na 4ª descida, o kicker acertou um Field Goal de 48 jardas."
+    },
+    "en": {
+      "term": "Field Goal (3 pts)",
+      "definition": "A 3-point score achieved by kicking the football through the upright goalposts.",
+      "example": "The kicker drilled a 52-yard field goal as time expired."
+    }
+  },
+  {
+    "id": "extra_point",
+    "term": "Extra Point / 2-Point Conversion",
+    "category": "scoring",
+    "pt": {
+      "term": "Extra Point (+1) / Conversão de 2 Pontos (+2)",
+      "definition": "Tentativa bônus logo após um touchdown: chute da linha de 15 jardas (+1) ou jogada da linha de 2 jardas (+2).",
+      "example": "Precisando empatar no fim, o técnico optou pela conversão de 2 pontos."
+    },
+    "en": {
+      "term": "Extra Point (+1) / 2-Point Conversion (+2)",
+      "definition": "Bonus play after a touchdown: kick from the 15-yard line (1 pt) or offensive play from the 2-yard line (2 pts).",
+      "example": "Trailing by 2 late in the 4th quarter, the offense went for the 2-point conversion."
+    }
+  },
+  {
+    "id": "safety",
+    "term": "Safety (2 pts)",
+    "category": "scoring",
+    "pt": {
+      "term": "Safety (2 pts)",
+      "definition": "Pontuação rara de 2 pontos para a defesa quando o jogador de ataque é derrubado com a bola dentro da própria end zone.",
+      "example": "Além dos 2 pontos, o time que sofre o safety precisa devolver a bola chutando um punt/free kick."
+    },
+    "en": {
+      "term": "Safety (2 pts)",
+      "definition": "Worth 2 points to the defense when the ball carrier is tackled inside their own end zone.",
+      "example": "After giving up a safety, the penalized team must also kick the ball back."
+    }
+  },
+  {
+    "id": "qb",
+    "term": "Quarterback (QB)",
+    "category": "positions",
+    "pt": {
+      "term": "Quarterback (QB)",
+      "definition": "O cérebro do ataque: recebe o snap, chama/ajusta as jogadas, lança passes ou entrega a bola aos corredores.",
+      "example": "Patrick Mahomes, Josh Allen e Joe Burrow são quarterbacks de elite."
+    },
+    "en": {
+      "term": "Quarterback (QB)",
+      "definition": "The leader of the offense who takes the snap, calls audibles, hands off, and throws passes.",
+      "example": "Elite quarterbacks read defensive coverages before and after the snap."
+    }
+  },
+  {
+    "id": "rb",
+    "term": "Running Back (RB)",
+    "category": "positions",
+    "pt": {
+      "term": "Running Back (RB)",
+      "definition": "Corredor principal do ataque; também atua bloqueando pass rushers e recebendo passes curtos.",
+      "example": "O RB encontrou o espaço aberto pela linha ofensiva e correu 35 jardas."
+    },
+    "en": {
+      "term": "Running Back (RB)",
+      "definition": "Primary ball carrier on rushing plays who also helps in pass protection and short-yardage receiving.",
+      "example": "The running back broke two tackles for a 35-yard gain."
+    }
+  },
+  {
+    "id": "wr",
+    "term": "Wide Receiver (WR)",
+    "category": "positions",
+    "pt": {
+      "term": "Wide Receiver (WR)",
+      "definition": "Recebedor aberto especialista em correr rotas rápidas e agarrar passes longos e médios.",
+      "example": "O WR fez uma recepção espetacular mantendo os dois pés dentro de campo."
+    },
+    "en": {
+      "term": "Wide Receiver (WR)",
+      "definition": "Pass-catching specialist aligned wide who runs routes to gain separation downfield.",
+      "example": "The wide receiver tapped both feet inbounds along the sideline."
+    }
+  },
+  {
+    "id": "te",
+    "term": "Tight End (TE)",
+    "category": "positions",
+    "pt": {
+      "term": "Tight End (TE)",
+      "definition": "Posição híbrida que combina força para bloquear com altura e agilidade para receber passes.",
+      "example": "Tight Ends costumam ser alvos seguros em 3ª descida e na red zone."
+    },
+    "en": {
+      "term": "Tight End (TE)",
+      "definition": "Hybrid offensive player who both blocks alongside the offensive line and runs receiving routes.",
+      "example": "Tight ends are frequent targets on 3rd downs and in the red zone."
+    }
+  },
+  {
+    "id": "oline",
+    "term": "Offensive Line (OL)",
+    "category": "positions",
+    "pt": {
+      "term": "Linha Ofensiva (OL: LT, LG, C, RG, RT)",
+      "definition": "Os 5 jogadores encarregados de proteger o QB e abrir caminhos para o jogo corrido.",
+      "example": "O Left Tackle protege o ponto cego de quarterbacks destros."
+    },
+    "en": {
+      "term": "Offensive Line (OL: LT, LG, C, RG, RT)",
+      "definition": "Five linemen responsible for pass protection and creating running lanes.",
+      "example": "The left tackle protects the blind side of a right-handed quarterback."
+    }
+  },
+  {
+    "id": "cb_safety",
+    "term": "Cornerback (CB) & Safety (S)",
+    "category": "positions",
+    "pt": {
+      "term": "Cornerback (CB) e Safety (S)",
+      "definition": "Formam a secundária da defesa: CBs marcam os WRs no mano a mano ou zona; Safeties protegem o fundo do campo.",
+      "example": "Um Free Safety rápido evita touchdowns em passes profundos."
+    },
+    "en": {
+      "term": "Cornerback (CB) & Safety (S)",
+      "definition": "Defensive backs in the secondary: cornerbacks cover receivers while safeties patrol deep zones and support the run.",
+      "example": "The free safety closed quickly to break up the deep pass."
+    }
+  },
+  {
+    "id": "edge_lb",
+    "term": "Edge Rusher / Linebacker (LB)",
+    "category": "positions",
+    "pt": {
+      "term": "Edge Rusher e Linebacker (LB)",
+      "definition": "Edge rushers pressionam o QB pelas pontas; Linebackers atuam no meio da defesa parando corridas e cobrindo passes curtos.",
+      "example": "O Middle Linebacker costuma ser o 'capitão' que ajusta a defesa."
+    },
+    "en": {
+      "term": "Edge Rusher & Linebacker (LB)",
+      "definition": "Edge rushers attack the quarterback off the edge, while linebackers stop the run and cover intermediate routes.",
+      "example": "The middle linebacker wears the green-dot helmet to relay defensive calls."
+    }
+  },
+  {
+    "id": "holding",
+    "term": "Holding (Segurar)",
+    "category": "penalties",
+    "pt": {
+      "term": "Holding (Segurar)",
+      "definition": "Falta comum quando um jogador agarra a camisa ou braço do adversário fora da área legal de bloqueio. Punição: 10 jardas (ataque) ou 5 jardas + 1st down automático (defesa).",
+      "example": "Um holding ofensivo anulou uma corrida de 25 jardas e voltou o time em 10 jardas."
+    },
+    "en": {
+      "term": "Holding",
+      "definition": "Illegally grabbing an opponent's jersey or body to restrict movement. 10-yard penalty on offense; 5 yards + automatic 1st down on defense.",
+      "example": "Offensive holding wiped out a 25-yard run."
+    }
+  },
+  {
+    "id": "pass_interference",
+    "term": "Pass Interference (DPI / OPI)",
+    "category": "penalties",
+    "pt": {
+      "term": "Pass Interference (Interferência de Passe)",
+      "definition": "Contato ilegal antes da bola chegar ao recebedor. Na falta da defesa (DPI), a bola avança exatamente para o local da infração.",
+      "example": "Uma interferência de passe de 40 jardas coloca o ataque imediatamente na porta da end zone."
+    },
+    "en": {
+      "term": "Pass Interference (DPI / OPI)",
+      "definition": "Illegally hindering an eligible receiver's chance to catch a pass. Defensive PI is a spot foul in the NFL.",
+      "example": "A 40-yard defensive pass interference penalty put the offense at the 5-yard line."
+    }
+  },
+  {
+    "id": "false_start",
+    "term": "False Start & Offside",
+    "category": "penalties",
+    "pt": {
+      "term": "False Start / Offside (5 jardas)",
+      "definition": "False Start: jogador de ataque se move antes do snap (jogada é parada). Offside: defensor invade a zona neutra no momento do snap.",
+      "example": "O barulho da torcida provocou dois False Starts seguidos no ataque visitante."
+    },
+    "en": {
+      "term": "False Start & Offside (5 yds)",
+      "definition": "False Start: offensive player moves before the snap. Offside: defender crosses the line of scrimmage at the snap.",
+      "example": "Crowd noise forced back-to-back false starts on the visiting offense."
+    }
+  },
+  {
+    "id": "roughing_passer",
+    "term": "Roughing the Passer",
+    "category": "penalties",
+    "pt": {
+      "term": "Roughing the Passer (15 jardas)",
+      "definition": "Pancada tardia, no capacete ou com peso excessivo sobre o quarterback após ele já ter soltado a bola. Vale 15 jardas + 1st down automático.",
+      "example": "O golpe atrasado no QB rendeu 15 jardas extras ao ataque."
+    },
+    "en": {
+      "term": "Roughing the Passer (15 yds)",
+      "definition": "A late, high, or forceful hit on the quarterback after the ball has been released. 15 yards + automatic 1st down.",
+      "example": "The late hit drew a roughing the passer flag to extend the drive."
+    }
+  },
+  {
+    "id": "conferences",
+    "term": "AFC & NFC",
+    "category": "playoffs",
+    "pt": {
+      "term": "Conferências AFC e NFC",
+      "definition": "Os 32 times são divididos em 2 conferências (16 cada) e 8 divisões (Norte, Sul, Leste, Oeste). Os campeões da AFC e da NFC se enfrentam no Super Bowl.",
+      "example": "Chiefs e Bills jogam na AFC; Eagles e 49ers jogam na NFC."
+    },
+    "en": {
+      "term": "AFC & NFC Conferences",
+      "definition": "The 32 NFL teams are split into two 16-team conferences across 8 divisions. The AFC and NFC champions meet in the Super Bowl.",
+      "example": "The Chiefs compete in the AFC West while the 49ers compete in the NFC West."
+    }
+  },
+  {
+    "id": "wild_card_bye",
+    "term": "Seed #1 (Bye) & Wild Card",
+    "category": "playoffs",
+    "pt": {
+      "term": "Seed #1 (Bye) e Wild Card",
+      "definition": "7 times de cada conferência vão aos playoffs: 4 campeões de divisão (Seeds 1-4) e 3 Wild Cards (Seeds 5-7). O Seed #1 descansa na 1ª rodada (Bye).",
+      "example": "Na rodada de Wild Card jogam 2º vs 7º, 3º vs 6º e 4º vs 5º em jogo único eliminatório."
+    },
+    "en": {
+      "term": "#1 Seed (Bye) & Wild Card",
+      "definition": "7 teams per conference make the playoffs: 4 division winners (Seeds 1-4) and 3 Wild Cards (Seeds 5-7). Only the #1 seed earns a first-round bye.",
+      "example": "Wild Card Weekend features single-elimination matchups: 2v7, 3v6, and 4v5."
+    }
+  },
+  {
+    "id": "two_minute_warning",
+    "term": "Two-Minute Warning",
+    "category": "rules",
+    "pt": {
+      "term": "Two-Minute Warning",
+      "definition": "Parada automática e gratuita do relógio quando faltam exatamente 2 minutos para o fim do 2º e do 4º quartos.",
+      "example": "O ataque usou o Two-Minute Warning para planejar a campanha da virada."
+    },
+    "en": {
+      "term": "Two-Minute Warning",
+      "definition": "An automatic clock stoppage occurring when 2:00 remain in both the 2nd and 4th quarters.",
+      "example": "The offense used the two-minute warning as a free timeout to organize their drive."
+    }
+  }
+]

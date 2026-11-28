@@ -329,3 +329,53 @@ class HeadToHeadResponse(BaseModel):
     team_b_avg_points: float
     playoff_games_count: int
     games: list[HistoricalGameItem] = Field(default_factory=list)
+
+
+class GlossaryEntry(BaseModel):
+    id: str
+    term: str
+    category: str
+    definition: str
+    example: str
+
+
+class GlossaryResponse(BaseModel):
+    items: list[GlossaryEntry]
+
+
+class PushKeys(BaseModel):
+    p256dh: str
+    auth: str
+
+
+class PushSubscribeRequest(BaseModel):
+    endpoint: str
+    keys: PushKeys
+    favorite_team: str | None = None
+    locale: str = "pt-BR"
+    notify_kickoff: bool = True
+    notify_news: bool = True
+    notify_final: bool = True
+
+
+class PushPreferencesRequest(BaseModel):
+    endpoint: str
+    favorite_team: str | None = None
+    locale: str | None = None
+    notify_kickoff: bool | None = None
+    notify_news: bool | None = None
+    notify_final: bool | None = None
+
+
+class PushSubscriptionResponse(BaseModel):
+    status: str
+    endpoint: str
+    favorite_team: str | None = None
+    notify_kickoff: bool
+    notify_news: bool
+    notify_final: bool
+
+
+class PushVapidKeyResponse(BaseModel):
+    configured: bool
+    public_key: str | None = None

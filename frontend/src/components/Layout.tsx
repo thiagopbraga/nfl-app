@@ -1,21 +1,41 @@
 import { useQuery } from "@tanstack/react-query";
-import { Award, CalendarDays, Eye, EyeOff, Globe, History, Home, Newspaper, Shield, Star } from "lucide-react";
+import {
+  Award,
+  Bell,
+  BookOpen,
+  CalendarDays,
+  Eye,
+  EyeOff,
+  Globe,
+  History,
+  Home,
+  MoreHorizontal,
+  Newspaper,
+  Shield,
+  Star,
+  Trophy,
+  X,
+} from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { NavLink } from "react-router-dom";
 import { fetchTeams } from "../services/api";
 import { usePreferencesStore } from "../store/usePreferencesStore";
+import { NotificationsModal } from "./NotificationsModal";
 import { TeamSelectorModal } from "./TeamSelectorModal";
 
 export function Layout({ children }: { children: ReactNode }) {
   const { t, i18n } = useTranslation();
   const [teamModalOpen, setTeamModalOpen] = useState(false);
+  const [notifModalOpen, setNotifModalOpen] = useState(false);
+  const [mobileMoreOpen, setMobileMoreOpen] = useState(false);
 
   const favoriteTeam = usePreferencesStore((s) => s.favoriteTeam);
   const region = usePreferencesStore((s) => s.region);
   const setRegion = usePreferencesStore((s) => s.setRegion);
   const spoilerFree = usePreferencesStore((s) => s.spoilerFree);
   const toggleSpoilerFree = usePreferencesStore((s) => s.toggleSpoilerFree);
+  const notifEnabled = usePreferencesStore((s) => s.notificationPrefs.enabled);
 
   const { data: teamsData } = useQuery({
     queryKey: ["teams"],
@@ -37,7 +57,16 @@ export function Layout({ children }: { children: ReactNode }) {
     { to: "/playoffs", label: t("nav.playoffs"), icon: Award },
     { to: "/history", label: t("nav.history"), icon: History },
     { to: "/news", label: t("nav.news"), icon: Newspaper },
+    { to: "/pickem", label: t("nav.pickem"), icon: Trophy },
+    { to: "/glossary", label: t("nav.glossary"), icon: BookOpen },
   ];
+
+  const mobilePrimary = navItems.filter((item) =>
+    ["/", "/games", "/teams", "/news"].includes(item.to)
+  );
+  const mobileExtra = navItems.filter(
+    (item) => !["/", "/games", "/teams", "/news"].includes(item.to)
+  );
 
   return (
     <div className="min-h-screen bg-[#090d16] pb-20 text-slate-100 md:pb-8">
@@ -50,36 +79,36 @@ export function Layout({ children }: { children: ReactNode }) {
               "linear-gradient(90deg, var(--team-primary), var(--team-accent), var(--team-secondary))",
           }}
         />
-        <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-3">
+        <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-4 py-3">
           {/* Brand + Desktop Nav */}
-          <div className="flex items-center gap-6">
-            <NavLink to="/" className="flex items-center gap-2.5">
+          <div className="flex items-center gap-4">
+            <NavLink to="/" className="flex items-center gap-2 shrink-0">
               <img src="/icons/icon.svg" alt="Gridiron Hub" className="h-8 w-8 rounded-lg" />
-              <div>
-                <div className="text-sm font-extrabold tracking-tight text-white sm:text-base">
+              <div className="hidden xl:block">
+                <div className="text-sm font-extrabold tracking-tight text-white">
                   {t("app.name")}
                 </div>
-                <div className="hidden text-[10px] font-medium uppercase tracking-wider text-slate-400 sm:block">
+                <div className="text-[10px] font-medium uppercase tracking-wider text-slate-400">
                   {t("app.tagline")}
                 </div>
               </div>
             </NavLink>
 
-            <nav className="hidden items-center gap-1 md:flex">
+            <nav className="hidden items-center gap-1 lg:flex">
               {navItems.map(({ to, label, icon: Icon }) => (
                 <NavLink
                   key={to}
                   to={to}
                   end={to === "/"}
                   className={({ isActive }) =>
-                    `inline-flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold transition ${
+                    `inline-flex items-center gap-1.5 rounded-xl px-2.5 py-2 text-xs font-semibold transition ${
                       isActive
                         ? "bg-[var(--team-surface-tint)] text-white ring-1 ring-[var(--team-accent)]/50"
                         : "text-slate-400 hover:bg-slate-800/70 hover:text-white"
                     }`
                   }
                 >
-                  <Icon className="h-4 w-4" />
+                  <Icon className="h-3.5 w-3.5" />
                   {label}
                 </NavLink>
               ))}
@@ -87,7 +116,7 @@ export function Layout({ children }: { children: ReactNode }) {
           </div>
 
           {/* Utility Controls */}
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5 sm:gap-2">
             {/* Spoiler-Free Toggle */}
             <button
               type="button"
@@ -103,6 +132,20 @@ export function Layout({ children }: { children: ReactNode }) {
               <span className="hidden sm:inline">
                 {spoilerFree ? t("header.spoilerActive") : t("header.spoilerFree")}
               </span>
+            </button>
+
+            {/* Notifications Bell */}
+            <button
+              type="button"
+              onClick={() => setNotifModalOpen(true)}
+              title={t("notifications.title")}
+              className={`rounded-xl border p-1.5 transition ${
+                notifEnabled
+                  ? "border-[var(--team-accent)]/60 bg-[var(--team-surface-tint)] text-[var(--team-accent)]"
+                  : "border-slate-700 bg-slate-900 text-slate-300 hover:border-slate-500"
+              }`}
+            >
+              <Bell className="h-4 w-4" />
             </button>
 
             {/* Region Selector (BR / US) */}
@@ -141,7 +184,7 @@ export function Layout({ children }: { children: ReactNode }) {
             <button
               type="button"
               onClick={() => setTeamModalOpen(true)}
-              className="inline-flex items-center gap-2 rounded-xl border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-xs font-semibold text-white transition hover:border-[var(--team-accent)]"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-xs font-semibold text-white transition hover:border-[var(--team-accent)]"
             >
               {favTeamMeta ? (
                 <>
@@ -166,9 +209,46 @@ export function Layout({ children }: { children: ReactNode }) {
       {/* Main Content */}
       <main className="mx-auto max-w-7xl px-4 py-6">{children}</main>
 
-      {/* Mobile Bottom Nav */}
-      <nav className="fixed right-0 bottom-0 left-0 z-40 grid grid-cols-6 border-t border-slate-800 bg-[#090d16]/95 backdrop-blur-md md:hidden">
-        {navItems.map(({ to, label, icon: Icon }) => (
+      {/* Mobile "More" Drawer */}
+      {mobileMoreOpen && (
+        <div className="fixed inset-0 z-50 flex items-end bg-black/70 backdrop-blur-xs lg:hidden">
+          <div className="w-full rounded-t-3xl border-t border-slate-700 bg-slate-900 p-5">
+            <div className="mb-4 flex items-center justify-between">
+              <span className="text-sm font-bold text-white">{t("nav.more")}</span>
+              <button
+                type="button"
+                onClick={() => setMobileMoreOpen(false)}
+                className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-800"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="grid grid-cols-2 gap-3 pb-4">
+              {mobileExtra.map(({ to, label, icon: Icon }) => (
+                <NavLink
+                  key={to}
+                  to={to}
+                  onClick={() => setMobileMoreOpen(false)}
+                  className={({ isActive }) =>
+                    `flex items-center gap-2.5 rounded-2xl border p-3.5 text-sm font-bold ${
+                      isActive
+                        ? "border-[var(--team-accent)] bg-[var(--team-surface-tint)] text-white"
+                        : "border-slate-800 bg-slate-950/70 text-slate-200"
+                    }`
+                  }
+                >
+                  <Icon className="h-4 w-4 text-[var(--team-accent)]" />
+                  {label}
+                </NavLink>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Mobile/Tablet Bottom Nav */}
+      <nav className="fixed right-0 bottom-0 left-0 z-40 grid grid-cols-5 border-t border-slate-800 bg-[#090d16]/95 backdrop-blur-md lg:hidden">
+        {mobilePrimary.map(({ to, label, icon: Icon }) => (
           <NavLink
             key={to}
             to={to}
@@ -183,9 +263,18 @@ export function Layout({ children }: { children: ReactNode }) {
             <span>{label}</span>
           </NavLink>
         ))}
+        <button
+          type="button"
+          onClick={() => setMobileMoreOpen(true)}
+          className="flex flex-col items-center gap-1 py-2.5 text-[11px] font-semibold text-slate-400 hover:text-white"
+        >
+          <MoreHorizontal className="h-4 w-4" />
+          <span>{t("nav.more")}</span>
+        </button>
       </nav>
 
       <TeamSelectorModal isOpen={teamModalOpen} onClose={() => setTeamModalOpen(false)} />
+      <NotificationsModal isOpen={notifModalOpen} onClose={() => setNotifModalOpen(false)} />
     </div>
   );
 }

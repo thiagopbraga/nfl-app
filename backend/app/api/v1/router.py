@@ -2,7 +2,7 @@
 
 from fastapi import APIRouter
 
-from app.api.v1 import games, history, news, standings, teams
+from app.api.v1 import games, glossary, history, news, push, standings, teams
 
 api_router = APIRouter()
 
@@ -17,3 +17,5 @@ api_router.include_router(teams.router)
 api_router.include_router(standings.router)
 api_router.include_router(history.router)
 api_router.include_router(news.router)
+api_router.include_router(glossary.router)
+api_router.include_router(push.router)

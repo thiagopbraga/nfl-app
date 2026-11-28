@@ -1,9 +1,11 @@
 import type {
   GameDetailResponse,
+  GlossaryResponse,
   HeadToHeadResponse,
   HistorySeasonsResponse,
   NewsResponse,
   PlayoffPictureResponse,
+  PushVapidKeyResponse,
   RegionCode,
   ScoreboardResponse,
   StandingsResponse,
@@ -123,4 +125,35 @@ export function fetchHeadToHead(
   years = 10
 ): Promise<HeadToHeadResponse> {
   return fetchJson<HeadToHeadResponse>("/history/h2h", { team_a, team_b, years });
+}
+
+export function fetchGlossary(params: {
+  lang: string;
+  category?: string;
+  q?: string;
+}): Promise<GlossaryResponse> {
+  return fetchJson<GlossaryResponse>("/glossary", params);
+}
+
+export function fetchVapidPublicKey(): Promise<PushVapidKeyResponse> {
+  return fetchJson<PushVapidKeyResponse>("/push/vapid-public-key");
+}
+
+export async function subscribePush(payload: {
+  endpoint: string;
+  keys: { p256dh: string; auth: string };
+  favorite_team: string | null;
+  locale: string;
+  notify_kickoff: boolean;
+  notify_news: boolean;
+  notify_final: boolean;
+}): Promise<void> {
+  const response = await fetch(`${API_BASE}/push/subscribe`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  if (!response.ok) {
+    throw new Error(`Push subscribe error (${response.status})`);
+  }
 }

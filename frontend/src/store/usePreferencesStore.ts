@@ -15,18 +15,30 @@ function detectDefaultRegion(): RegionCode {
   }
 }
 
+export interface NotificationPrefs {
+  enabled: boolean;
+  kickoff: boolean;
+  news: boolean;
+  finalScore: boolean;
+}
+
 interface PreferencesState {
   favoriteTeam: string | null;
   region: RegionCode;
   spoilerFree: boolean;
   revealedGameIds: string[];
   includeEnglishNews: boolean;
+  picks: Record<string, string>;
+  notificationPrefs: NotificationPrefs;
   setFavoriteTeam: (abbr: string | null) => void;
   setRegion: (region: RegionCode) => void;
   toggleSpoilerFree: () => void;
   revealGame: (gameId: string) => void;
   clearRevealedGames: () => void;
   setIncludeEnglishNews: (include: boolean) => void;
+  setPick: (gameId: string, teamAbbr: string) => void;
+  clearPicksForGames: (gameIds: string[]) => void;
+  updateNotificationPrefs: (partial: Partial<NotificationPrefs>) => void;
 }
 
 export const usePreferencesStore = create<PreferencesState>()(
@@ -37,6 +49,13 @@ export const usePreferencesStore = create<PreferencesState>()(
       spoilerFree: false,
       revealedGameIds: [],
       includeEnglishNews: true,
+      picks: {},
+      notificationPrefs: {
+        enabled: false,
+        kickoff: true,
+        news: true,
+        finalScore: true,
+      },
       setFavoriteTeam: (abbr) => set({ favoriteTeam: abbr }),
       setRegion: (region) => set({ region }),
       toggleSpoilerFree: () =>
@@ -52,6 +71,20 @@ export const usePreferencesStore = create<PreferencesState>()(
         })),
       clearRevealedGames: () => set({ revealedGameIds: [] }),
       setIncludeEnglishNews: (include) => set({ includeEnglishNews: include }),
+      setPick: (gameId, teamAbbr) =>
+        set((state) => ({
+          picks: { ...state.picks, [gameId]: teamAbbr },
+        })),
+      clearPicksForGames: (gameIds) =>
+        set((state) => {
+          const next = { ...state.picks };
+          for (const gid of gameIds) delete next[gid];
+          return { picks: next };
+        }),
+      updateNotificationPrefs: (partial) =>
+        set((state) => ({
+          notificationPrefs: { ...state.notificationPrefs, ...partial },
+        })),
     }),
     {
       name: "gridiron-hub-preferences",
