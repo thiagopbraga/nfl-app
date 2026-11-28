@@ -379,3 +379,90 @@ class PushSubscriptionResponse(BaseModel):
 class PushVapidKeyResponse(BaseModel):
     configured: bool
     public_key: str | None = None
+
+
+class UserRegisterRequest(BaseModel):
+    email: str = Field(min_length=4, max_length=255)
+    display_name: str = Field(min_length=2, max_length=100)
+    password: str = Field(min_length=6, max_length=128)
+    favorite_team: str | None = None
+    region: str = "BR"
+    locale: str = "pt-BR"
+    spoiler_free: bool = False
+
+
+class UserLoginRequest(BaseModel):
+    email: str
+    password: str
+
+
+class UserPreferencesUpdate(BaseModel):
+    favorite_team: str | None = None
+    region: str | None = None
+    locale: str | None = None
+    spoiler_free: bool | None = None
+
+
+class UserProfileResponse(BaseModel):
+    id: int
+    email: str
+    display_name: str
+    favorite_team: str | None = None
+    region: str
+    locale: str
+    spoiler_free: bool
+
+
+class AuthTokenResponse(BaseModel):
+    access_token: str
+    token_type: str = "bearer"
+    user: UserProfileResponse
+
+
+class PickItem(BaseModel):
+    game_id: str
+    season: int
+    week: int
+    picked_team: str
+
+
+class SavePicksRequest(BaseModel):
+    picks: list[PickItem]
+
+
+class UserPicksResponse(BaseModel):
+    picks: list[PickItem]
+
+
+class CreateLeagueRequest(BaseModel):
+    name: str = Field(min_length=2, max_length=120)
+
+
+class JoinLeagueRequest(BaseModel):
+    invite_code: str = Field(min_length=4, max_length=12)
+
+
+class LeagueSummary(BaseModel):
+    id: int
+    name: str
+    invite_code: str
+    owner_id: int
+    member_count: int
+
+
+class LeagueLeaderboardEntry(BaseModel):
+    rank: int
+    user_id: int
+    display_name: str
+    favorite_team: str | None = None
+    correct: int
+    wrong: int
+    pending: int
+    accuracy: float
+
+
+class LeagueLeaderboardResponse(BaseModel):
+    league: LeagueSummary
+    season: int
+    week: int | None = None
+    entries: list[LeagueLeaderboardEntry]

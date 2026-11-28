@@ -1,7 +1,7 @@
 """Definição das tabelas ORM da aplicação."""
 
 from datetime import datetime, timezone
-from sqlalchemy import Boolean, DateTime, Integer, String, Text
+from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.database import Base
@@ -57,6 +57,75 @@ class PushSubscription(Base):
     notify_news: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     notify_final: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        default=lambda: datetime.now(timezone.utc),
+        nullable=False,
+    )
+
+
+class User(Base):
+    """Conta de usuário para sincronização de preferências e bolão Pick'em."""
+
+    __tablename__ = "users"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    email: Mapped[str] = mapped_column(String(255), unique=True, index=True, nullable=False)
+    display_name: Mapped[str] = mapped_column(String(100), nullable=False)
+    password_hash: Mapped[str] = mapped_column(String(255), nullable=False)
+    favorite_team: Mapped[str | None] = mapped_column(String(8), nullable=True)
+    region: Mapped[str] = mapped_column(String(4), nullable=False, default="BR")
+    locale: Mapped[str] = mapped_column(String(16), nullable=False, default="pt-BR")
+    spoiler_free: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        default=lambda: datetime.now(timezone.utc),
+        nullable=False,
+    )
+
+
+class UserPick(Base):
+    """Palpites semanais salvos por usuário."""
+
+    __tablename__ = "user_picks"
+    __table_args__ = (UniqueConstraint("user_id", "game_id", name="uq_user_game_pick"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False)
+    game_id: Mapped[str] = mapped_column(String(64), index=True, nullable=False)
+    season: Mapped[int] = mapped_column(Integer, index=True, nullable=False)
+    week: Mapped[int] = mapped_column(Integer, index=True, nullable=False)
+    picked_team: Mapped[str] = mapped_column(String(8), nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        default=lambda: datetime.now(timezone.utc),
+        nullable=False,
+    )
+
+
+class PickemLeague(Base):
+    """Liga privada de Pick'em entre amigos."""
+
+    __tablename__ = "pickem_leagues"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    name: Mapped[str] = mapped_column(String(120), nullable=False)
+    invite_code: Mapped[str] = mapped_column(String(12), unique=True, index=True, nullable=False)
+    owner_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        default=lambda: datetime.now(timezone.utc),
+        nullable=False,
+    )
+
+
+class LeagueMember(Base):
+    """Associação usuário <-> liga privada."""
+
+    __tablename__ = "league_members"
+
+    league_id: Mapped[int] = mapped_column(ForeignKey("pickem_leagues.id", ondelete="CASCADE"), primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    joined_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         default=lambda: datetime.now(timezone.utc),
         nullable=False,

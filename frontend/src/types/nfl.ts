@@ -345,3 +345,56 @@ export interface PushVapidKeyResponse {
   configured: boolean;
   public_key: string | null;
 }
+
+export interface UserProfile {
+  id: number;
+  email: string;
+  display_name: string;
+  favorite_team: string | null;
+  region: RegionCode;
+  locale: string;
+  spoiler_free: boolean;
+}
+
+export interface AuthTokenResponse {
+  access_token: string;
+  token_type: string;
+  user: UserProfile;
+}
+
+export interface PickItem {
+  game_id: string;
+  season: number;
+  week: number;
+  picked_team: string;
+}
+
+export interface UserPicksResponse {
+  picks: PickItem[];
+}
+
+export interface LeagueSummary {
+  id: number;
+  name: string;
+  invite_code: string;
+  owner_id: number;
+  member_count: number;
+}
+
+export interface LeagueLeaderboardEntry {
+  rank: number;
+  user_id: number;
+  display_name: string;
+  favorite_team: string | null;
+  correct: number;
+  wrong: number;
+  pending: number;
+  accuracy: number;
+}
+
+export interface LeagueLeaderboardResponse {
+  league: LeagueSummary;
+  season: number;
+  week: number | null;
+  entries: LeagueLeaderboardEntry[];
+}

@@ -156,6 +156,8 @@
   "pickem": {
     "title": "Bolão / Palpites da Semana (Pick'em)",
     "subtitle": "Escolha seus vencedores antes do kickoff, acompanhe seu aproveitamento e compartilhe.",
+    "tabPicks": "Meus Palpites",
+    "tabLeagues": "Ligas entre Amigos",
     "copySummary": "Copiar Resumo dos Palpites",
     "copied": "Resumo Copiado!",
     "record": "Desempenho",
@@ -163,7 +165,30 @@
     "wrong": "Erros",
     "pending": "Pendentes",
     "accuracy": "Aproveitamento",
-    "tapToPick": "Clique para palpitar"
+    "tapToPick": "Clique para palpitar",
+    "loginRequiredTitle": "Entre para participar das Ligas entre Amigos",
+    "loginRequiredBody": "Crie uma conta gratuita para sincronizar seus palpites na nuvem e competir no ranking com amigos.",
+    "createLeaguePlaceholder": "Nome da nova liga...",
+    "createBtn": "Criar Liga",
+    "joinCodePlaceholder": "Código do convite (ex: A7K9P2)",
+    "joinBtn": "Entrar",
+    "noLeagues": "Você ainda não participa de nenhuma liga. Crie uma ou entre com o código de um amigo!",
+    "inviteCode": "Código",
+    "player": "Jogador"
+  },
+  "auth": {
+    "modalTitle": "Conta Gridiron Hub",
+    "profileTitle": "Meu Perfil",
+    "loginTab": "Entrar",
+    "registerTab": "Criar Conta",
+    "nameLabel": "Nome de exibição",
+    "emailLabel": "E-mail",
+    "passwordLabel": "Senha (mín. 6 caracteres)",
+    "loginBtn": "Entrar",
+    "registerBtn": "Criar Conta",
+    "syncPrefs": "Sincronizar Preferências",
+    "synced": "Preferências salvas na sua conta!",
+    "logout": "Sair"
   },
   "glossary": {
     "title": "Glossário da NFL",

@@ -14,13 +14,16 @@ import {
   Shield,
   Star,
   Trophy,
+  User,
   X,
 } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { NavLink } from "react-router-dom";
 import { fetchTeams } from "../services/api";
+import { useAuthStore } from "../store/useAuthStore";
 import { usePreferencesStore } from "../store/usePreferencesStore";
+import { AuthModal } from "./AuthModal";
 import { NotificationsModal } from "./NotificationsModal";
 import { TeamSelectorModal } from "./TeamSelectorModal";
 
@@ -28,7 +31,9 @@ export function Layout({ children }: { children: ReactNode }) {
   const { t, i18n } = useTranslation();
   const [teamModalOpen, setTeamModalOpen] = useState(false);
   const [notifModalOpen, setNotifModalOpen] = useState(false);
+  const [authModalOpen, setAuthModalOpen] = useState(false);
   const [mobileMoreOpen, setMobileMoreOpen] = useState(false);
+  const authUser = useAuthStore((s) => s.user);
 
   const favoriteTeam = usePreferencesStore((s) => s.favoriteTeam);
   const region = usePreferencesStore((s) => s.region);
@@ -202,6 +207,25 @@ export function Layout({ children }: { children: ReactNode }) {
                 </>
               )}
             </button>
+
+            {/* Account / Auth Button */}
+            <button
+              type="button"
+              onClick={() => setAuthModalOpen(true)}
+              title={authUser ? authUser.display_name : t("auth.loginBtn")}
+              className={`inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-xs font-semibold transition ${
+                authUser
+                  ? "border-[var(--team-accent)]/60 bg-[var(--team-surface-tint)] text-white"
+                  : "border-slate-700 bg-slate-900 text-slate-300 hover:border-slate-500"
+              }`}
+            >
+              <User className="h-4 w-4" />
+              {authUser && (
+                <span className="hidden max-w-[84px] truncate sm:inline">
+                  {authUser.display_name.split(" ")[0]}
+                </span>
+              )}
+            </button>
           </div>
         </div>
       </header>
@@ -275,6 +299,7 @@ export function Layout({ children }: { children: ReactNode }) {
 
       <TeamSelectorModal isOpen={teamModalOpen} onClose={() => setTeamModalOpen(false)} />
       <NotificationsModal isOpen={notifModalOpen} onClose={() => setNotifModalOpen(false)} />
+      <AuthModal isOpen={authModalOpen} onClose={() => setAuthModalOpen(false)} />
     </div>
   );
 }

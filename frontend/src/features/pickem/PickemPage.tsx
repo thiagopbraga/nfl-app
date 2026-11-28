@@ -1,19 +1,41 @@
-import { useQuery } from "@tanstack/react-query";
-import { Check, Copy, Lock, Trophy } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Check, Cloud, Copy, Lock, Plus, Trophy, UserPlus, Users } from "lucide-react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
-import { fetchGames } from "../../services/api";
+import { AuthModal } from "../../components/AuthModal";
+import {
+  createLeague,
+  fetchCloudPicks,
+  fetchGames,
+  fetchLeagueLeaderboard,
+  fetchMyLeagues,
+  joinLeague,
+  saveCloudPicks,
+} from "../../services/api";
+import { useAuthStore } from "../../store/useAuthStore";
 import { usePreferencesStore } from "../../store/usePreferencesStore";
 import { formatGameDateTime } from "../../utils/formatDate";
 
 export function PickemPage() {
   const { t, i18n } = useTranslation();
+  const queryClient = useQueryClient();
+
   const region = usePreferencesStore((s) => s.region);
   const picks = usePreferencesStore((s) => s.picks);
   const setPick = usePreferencesStore((s) => s.setPick);
+  const token = useAuthStore((s) => s.token);
+  const user = useAuthStore((s) => s.user);
 
+  const [tab, setTab] = useState<"picks" | "leagues">("picks");
   const [week, setWeek] = useState<number | undefined>(undefined);
   const [copied, setCopied] = useState(false);
+  const [copiedCode, setCopiedCode] = useState(false);
+  const [authModalOpen, setAuthModalOpen] = useState(false);
+
+  const [newLeagueName, setNewLeagueName] = useState("");
+  const [inviteCodeInput, setInviteCodeInput] = useState("");
+  const [selectedLeagueId, setSelectedLeagueId] = useState<number | null>(null);
+  const [leagueError, setLeagueError] = useState<string | null>(null);
 
   const { data, isLoading } = useQuery({
     queryKey: ["games", "pickem", week, region, i18n.language],
@@ -21,7 +43,74 @@ export function PickemPage() {
   });
 
   const games = data?.games ?? [];
+  const activeSeason = data?.season;
   const activeWeek = week ?? data?.week ?? 1;
+
+  const { data: cloudPicksData } = useQuery({
+    queryKey: ["pickem", "cloudPicks", user?.id, activeSeason, activeWeek],
+    queryFn: () => fetchCloudPicks(activeSeason, activeWeek),
+    enabled: Boolean(token && activeSeason),
+  });
+
+  useEffect(() => {
+    if (!cloudPicksData?.picks.length) return;
+    for (const p of cloudPicksData.picks) {
+      if (picks[p.game_id] !== p.picked_team) {
+        setPick(p.game_id, p.picked_team);
+      }
+    }
+  }, [cloudPicksData]);
+
+  const { data: leagues } = useQuery({
+    queryKey: ["pickem", "leagues", user?.id],
+    queryFn: fetchMyLeagues,
+    enabled: Boolean(token),
+  });
+
+  const effectiveLeagueId =
+    selectedLeagueId ?? (leagues && leagues.length > 0 ? leagues[0].id : null);
+
+  const { data: leaderboard, isLoading: lbLoading } = useQuery({
+    queryKey: ["pickem", "leaderboard", effectiveLeagueId, activeSeason, activeWeek],
+    queryFn: () => fetchLeagueLeaderboard(effectiveLeagueId!, activeSeason, activeWeek),
+    enabled: Boolean(token && effectiveLeagueId && tab === "leagues"),
+  });
+
+  const saveCloudMutation = useMutation({
+    mutationFn: saveCloudPicks,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["pickem", "leaderboard"] });
+    },
+  });
+
+  const createLeagueMutation = useMutation({
+    mutationFn: createLeague,
+    onSuccess: (created) => {
+      setNewLeagueName("");
+      setLeagueError(null);
+      setSelectedLeagueId(created.id);
+      queryClient.invalidateQueries({ queryKey: ["pickem", "leagues"] });
+    },
+    onError: (err) => setLeagueError(err instanceof Error ? err.message : t("common.error")),
+  });
+
+  const joinLeagueMutation = useMutation({
+    mutationFn: joinLeague,
+    onSuccess: (joined) => {
+      setInviteCodeInput("");
+      setLeagueError(null);
+      setSelectedLeagueId(joined.id);
+      queryClient.invalidateQueries({ queryKey: ["pickem", "leagues"] });
+    },
+    onError: (err) => setLeagueError(err instanceof Error ? err.message : t("common.error")),
+  });
+
+  const handleSelectPick = (gameId: string, season: number, gameWeek: number, teamAbbr: string) => {
+    setPick(gameId, teamAbbr);
+    if (token) {
+      saveCloudMutation.mutate([{ game_id: gameId, season, week: gameWeek, picked_team: teamAbbr }]);
+    }
+  };
 
   const stats = useMemo(() => {
     let correct = 0;
@@ -68,23 +157,69 @@ export function PickemPage() {
       setCopied(true);
       setTimeout(() => setCopied(false), 2500);
     } catch {
-      // Fallback silencioso caso clipboard esteja bloqueado
+      // Fallback silencioso
     }
+  };
+
+  const handleCreateLeague = (e: FormEvent) => {
+    e.preventDefault();
+    if (!newLeagueName.trim()) return;
+    createLeagueMutation.mutate(newLeagueName.trim());
+  };
+
+  const handleJoinLeague = (e: FormEvent) => {
+    e.preventDefault();
+    if (!inviteCodeInput.trim()) return;
+    joinLeagueMutation.mutate(inviteCodeInput.trim().toUpperCase());
   };
 
   return (
     <div className="space-y-6">
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
         <div>
-          <h1 className="text-2xl font-extrabold text-white sm:text-3xl">{t("pickem.title")}</h1>
+          <div className="flex items-center gap-2">
+            <h1 className="text-2xl font-extrabold text-white sm:text-3xl">{t("pickem.title")}</h1>
+            {token && (
+              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-bold text-emerald-300">
+                <Cloud className="h-3 w-3" />
+                Sync
+              </span>
+            )}
+          </div>
           <p className="mt-1 text-sm text-slate-400">{t("pickem.subtitle")}</p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="flex rounded-xl border border-slate-800 bg-slate-900 p-1 text-xs font-bold">
+            <button
+              type="button"
+              onClick={() => setTab("picks")}
+              className={`rounded-lg px-3 py-1.5 transition ${
+                tab === "picks"
+                  ? "bg-[var(--team-primary)] text-[var(--team-contrast)]"
+                  : "text-slate-400"
+              }`}
+            >
+              {t("pickem.tabPicks")}
+            </button>
+            <button
+              type="button"
+              onClick={() => setTab("leagues")}
+              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 transition ${
+                tab === "leagues"
+                  ? "bg-[var(--team-primary)] text-[var(--team-contrast)]"
+                  : "text-slate-400"
+              }`}
+            >
+              <Users className="h-3.5 w-3.5" />
+              {t("pickem.tabLeagues")}
+            </button>
+          </div>
+
           <select
             value={activeWeek}
             onChange={(e) => setWeek(Number(e.target.value))}
-            className="rounded-xl border border-slate-700 bg-slate-900 px-3 py-2 text-sm font-semibold text-white"
+            className="rounded-xl border border-slate-700 bg-slate-900 px-3 py-2 text-xs font-semibold text-white"
           >
             {(data?.available_weeks.length
               ? data.available_weeks
@@ -98,131 +233,294 @@ export function PickemPage() {
               </option>
             ))}
           </select>
-
-          <button
-            type="button"
-            onClick={handleCopySummary}
-            disabled={stats.pickedCount === 0}
-            className="inline-flex items-center gap-2 rounded-xl bg-[var(--team-primary)] px-4 py-2 text-xs font-bold text-[var(--team-contrast)] transition hover:opacity-90 disabled:opacity-50"
-          >
-            {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
-            {copied ? t("pickem.copied") : t("pickem.copySummary")}
-          </button>
         </div>
       </div>
 
-      {/* Stats Summary */}
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <div className="rounded-2xl border border-slate-800 bg-slate-900/75 p-4">
-          <div className="text-xs text-slate-400">{t("pickem.correct")}</div>
-          <div className="mt-1 text-2xl font-black text-emerald-400 tabular-nums">
-            {stats.correct}
-          </div>
-        </div>
-        <div className="rounded-2xl border border-slate-800 bg-slate-900/75 p-4">
-          <div className="text-xs text-slate-400">{t("pickem.wrong")}</div>
-          <div className="mt-1 text-2xl font-black text-rose-400 tabular-nums">
-            {stats.wrong}
-          </div>
-        </div>
-        <div className="rounded-2xl border border-slate-800 bg-slate-900/75 p-4">
-          <div className="text-xs text-slate-400">{t("pickem.pending")}</div>
-          <div className="mt-1 text-2xl font-black text-amber-300 tabular-nums">
-            {stats.pending}
-          </div>
-        </div>
-        <div className="rounded-2xl border border-slate-800 bg-slate-900/75 p-4">
-          <div className="text-xs text-slate-400">{t("pickem.accuracy")}</div>
-          <div className="mt-1 flex items-center gap-1.5 text-2xl font-black text-white tabular-nums">
-            <Trophy className="h-5 w-5 text-amber-400" />
-            {stats.accuracy}%
-          </div>
-        </div>
-      </div>
-
-      {/* Matchup Picks */}
-      {isLoading ? (
-        <div className="grid gap-4 md:grid-cols-2">
-          {[1, 2, 3, 4].map((i) => (
-            <div key={i} className="h-32 animate-pulse rounded-2xl bg-slate-900" />
-          ))}
-        </div>
-      ) : (
-        <div className="grid gap-4 md:grid-cols-2">
-          {games.map((g) => {
-            const locked = g.status_state !== "pre";
-            const picked = picks[g.id];
-            return (
-              <div
-                key={g.id}
-                className="rounded-2xl border border-slate-800 bg-slate-900/75 p-4"
-              >
-                <div className="mb-3 flex items-center justify-between text-xs text-slate-400">
-                  <span>{formatGameDateTime(g.date_utc, i18n.language)}</span>
-                  {locked ? (
-                    <span className="inline-flex items-center gap-1 text-slate-400">
-                      <Lock className="h-3 w-3" />
-                      {g.status_detail}
-                    </span>
-                  ) : (
-                    <span className="text-[var(--team-accent)] font-semibold">
-                      {t("pickem.tapToPick")}
-                    </span>
-                  )}
-                </div>
-
-                <div className="grid grid-cols-2 gap-3">
-                  {[g.away, g.home].map((side) => {
-                    const isPicked = picked === side.team_abbr;
-                    const isWinner = g.status_state === "post" && side.winner;
-                    return (
-                      <button
-                        key={side.team_abbr}
-                        type="button"
-                        disabled={locked}
-                        onClick={() => setPick(g.id, side.team_abbr)}
-                        className={`flex items-center justify-between gap-2 rounded-xl border p-3 text-left transition ${
-                          isPicked
-                            ? "border-[var(--team-accent)] bg-[var(--team-surface-tint)] ring-1 ring-[var(--team-accent)]"
-                            : "border-slate-800 bg-slate-950/60 hover:border-slate-600"
-                        } disabled:cursor-not-allowed disabled:opacity-85`}
-                      >
-                        <div className="flex items-center gap-2.5 min-w-0">
-                          <img
-                            src={side.logo_url}
-                            alt={side.team_abbr}
-                            className="h-8 w-8 shrink-0 object-contain"
-                          />
-                          <div className="min-w-0">
-                            <div className="truncate text-sm font-extrabold text-white">
-                              {side.team_abbr}
-                            </div>
-                            <div className="truncate text-[11px] text-slate-400">
-                              {side.short_name}
-                            </div>
-                          </div>
-                        </div>
-
-                        {g.status_state === "post" ? (
-                          <span
-                            className={`text-sm font-black tabular-nums ${
-                              isWinner ? "text-emerald-400" : "text-slate-400"
-                            }`}
-                          >
-                            {side.score ?? 0}
-                          </span>
-                        ) : isPicked ? (
-                          <Check className="h-4 w-4 shrink-0 text-[var(--team-accent)]" />
-                        ) : null}
-                      </button>
-                    );
-                  })}
+      {tab === "picks" ? (
+        <>
+          {/* Stats Summary + Copy */}
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="grid flex-1 grid-cols-2 gap-3 sm:grid-cols-4">
+              <div className="rounded-2xl border border-slate-800 bg-slate-900/75 p-4">
+                <div className="text-xs text-slate-400">{t("pickem.correct")}</div>
+                <div className="mt-1 text-2xl font-black text-emerald-400 tabular-nums">
+                  {stats.correct}
                 </div>
               </div>
-            );
-          })}
+              <div className="rounded-2xl border border-slate-800 bg-slate-900/75 p-4">
+                <div className="text-xs text-slate-400">{t("pickem.wrong")}</div>
+                <div className="mt-1 text-2xl font-black text-rose-400 tabular-nums">
+                  {stats.wrong}
+                </div>
+              </div>
+              <div className="rounded-2xl border border-slate-800 bg-slate-900/75 p-4">
+                <div className="text-xs text-slate-400">{t("pickem.pending")}</div>
+                <div className="mt-1 text-2xl font-black text-amber-300 tabular-nums">
+                  {stats.pending}
+                </div>
+              </div>
+              <div className="rounded-2xl border border-slate-800 bg-slate-900/75 p-4">
+                <div className="text-xs text-slate-400">{t("pickem.accuracy")}</div>
+                <div className="mt-1 flex items-center gap-1.5 text-2xl font-black text-white tabular-nums">
+                  <Trophy className="h-5 w-5 text-amber-400" />
+                  {stats.accuracy}%
+                </div>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={handleCopySummary}
+              disabled={stats.pickedCount === 0}
+              className="inline-flex items-center gap-2 rounded-xl border border-slate-700 bg-slate-900 px-4 py-3 text-xs font-bold text-white transition hover:border-[var(--team-accent)] disabled:opacity-50"
+            >
+              {copied ? <Check className="h-4 w-4 text-emerald-400" /> : <Copy className="h-4 w-4" />}
+              {copied ? t("pickem.copied") : t("pickem.copySummary")}
+            </button>
+          </div>
+
+          {isLoading ? (
+            <div className="grid gap-4 md:grid-cols-2">
+              {[1, 2, 3, 4].map((i) => (
+                <div key={i} className="h-32 animate-pulse rounded-2xl bg-slate-900" />
+              ))}
+            </div>
+          ) : (
+            <div className="grid gap-4 md:grid-cols-2">
+              {games.map((g) => {
+                const locked = g.status_state !== "pre";
+                const picked = picks[g.id];
+                return (
+                  <div
+                    key={g.id}
+                    className="rounded-2xl border border-slate-800 bg-slate-900/75 p-4"
+                  >
+                    <div className="mb-3 flex items-center justify-between text-xs text-slate-400">
+                      <span>{formatGameDateTime(g.date_utc, i18n.language)}</span>
+                      {locked ? (
+                        <span className="inline-flex items-center gap-1 text-slate-400">
+                          <Lock className="h-3 w-3" />
+                          {g.status_detail}
+                        </span>
+                      ) : (
+                        <span className="font-semibold text-[var(--team-accent)]">
+                          {t("pickem.tapToPick")}
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-3">
+                      {[g.away, g.home].map((side) => {
+                        const isPicked = picked === side.team_abbr;
+                        const isWinner = g.status_state === "post" && side.winner;
+                        return (
+                          <button
+                            key={side.team_abbr}
+                            type="button"
+                            disabled={locked}
+                            onClick={() => handleSelectPick(g.id, g.season, g.week, side.team_abbr)}
+                            className={`flex items-center justify-between gap-2 rounded-xl border p-3 text-left transition ${
+                              isPicked
+                                ? "border-[var(--team-accent)] bg-[var(--team-surface-tint)] ring-1 ring-[var(--team-accent)]"
+                                : "border-slate-800 bg-slate-950/60 hover:border-slate-600"
+                            } disabled:cursor-not-allowed disabled:opacity-85`}
+                          >
+                            <div className="flex min-w-0 items-center gap-2.5">
+                              <img
+                                src={side.logo_url}
+                                alt={side.team_abbr}
+                                className="h-8 w-8 shrink-0 object-contain"
+                              />
+                              <div className="min-w-0">
+                                <div className="truncate text-sm font-extrabold text-white">
+                                  {side.team_abbr}
+                                </div>
+                                <div className="truncate text-[11px] text-slate-400">
+                                  {side.short_name}
+                                </div>
+                              </div>
+                            </div>
+
+                            {g.status_state === "post" ? (
+                              <span
+                                className={`text-sm font-black tabular-nums ${
+                                  isWinner ? "text-emerald-400" : "text-slate-400"
+                                }`}
+                              >
+                                {side.score ?? 0}
+                              </span>
+                            ) : isPicked ? (
+                              <Check className="h-4 w-4 shrink-0 text-[var(--team-accent)]" />
+                            ) : null}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </>
+      ) : !token ? (
+        <div className="rounded-3xl border border-slate-800 bg-slate-900/75 p-8 text-center">
+          <Users className="mx-auto h-10 w-10 text-[var(--team-accent)]" />
+          <h2 className="mt-3 text-lg font-extrabold text-white">{t("pickem.loginRequiredTitle")}</h2>
+          <p className="mx-auto mt-1 max-w-md text-sm text-slate-400">
+            {t("pickem.loginRequiredBody")}
+          </p>
+          <button
+            type="button"
+            onClick={() => setAuthModalOpen(true)}
+            className="mt-4 rounded-xl bg-[var(--team-primary)] px-5 py-2.5 text-sm font-bold text-[var(--team-contrast)] hover:opacity-90"
+          >
+            {t("auth.loginBtn")} / {t("auth.registerTab")}
+          </button>
+        </div>
+      ) : (
+        <div className="space-y-6">
+          {/* Create / Join League */}
+          <div className="grid gap-4 md:grid-cols-2">
+            <form
+              onSubmit={handleCreateLeague}
+              className="flex gap-2 rounded-2xl border border-slate-800 bg-slate-900/75 p-4"
+            >
+              <input
+                type="text"
+                value={newLeagueName}
+                onChange={(e) => setNewLeagueName(e.target.value)}
+                placeholder={t("pickem.createLeaguePlaceholder")}
+                className="flex-1 rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white focus:border-[var(--team-accent)] focus:outline-none"
+              />
+              <button
+                type="submit"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--team-primary)] px-4 py-2 text-xs font-bold text-[var(--team-contrast)] hover:opacity-90"
+              >
+                <Plus className="h-4 w-4" />
+                {t("pickem.createBtn")}
+              </button>
+            </form>
+
+            <form
+              onSubmit={handleJoinLeague}
+              className="flex gap-2 rounded-2xl border border-slate-800 bg-slate-900/75 p-4"
+            >
+              <input
+                type="text"
+                value={inviteCodeInput}
+                onChange={(e) => setInviteCodeInput(e.target.value.toUpperCase())}
+                placeholder={t("pickem.joinCodePlaceholder")}
+                className="flex-1 rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-sm uppercase text-white focus:border-[var(--team-accent)] focus:outline-none"
+              />
+              <button
+                type="submit"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-800 px-4 py-2 text-xs font-bold text-white hover:border-[var(--team-accent)]"
+              >
+                <UserPlus className="h-4 w-4" />
+                {t("pickem.joinBtn")}
+              </button>
+            </form>
+          </div>
+
+          {leagueError && (
+            <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 p-3 text-xs text-rose-200">
+              {leagueError}
+            </div>
+          )}
+
+          {/* League Selector & Leaderboard */}
+          {!leagues?.length ? (
+            <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-6 text-center text-sm text-slate-400">
+              {t("pickem.noLeagues")}
+            </div>
+          ) : (
+            <div className="space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex flex-wrap gap-2">
+                  {leagues.map((lg) => (
+                    <button
+                      key={lg.id}
+                      type="button"
+                      onClick={() => setSelectedLeagueId(lg.id)}
+                      className={`rounded-xl border px-3.5 py-2 text-xs font-bold transition ${
+                        effectiveLeagueId === lg.id
+                          ? "border-[var(--team-accent)] bg-[var(--team-surface-tint)] text-white"
+                          : "border-slate-800 bg-slate-900 text-slate-300"
+                      }`}
+                    >
+                      {lg.name} ({lg.member_count})
+                    </button>
+                  ))}
+                </div>
+
+                {leaderboard && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      navigator.clipboard?.writeText(leaderboard.league.invite_code);
+                      setCopiedCode(true);
+                      setTimeout(() => setCopiedCode(false), 2000);
+                    }}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-900 px-3 py-2 text-xs font-bold text-slate-200 hover:border-[var(--team-accent)]"
+                  >
+                    {copiedCode ? <Check className="h-3.5 w-3.5 text-emerald-400" /> : <Copy className="h-3.5 w-3.5" />}
+                    {t("pickem.inviteCode")}: <span className="text-[var(--team-accent)]">{leaderboard.league.invite_code}</span>
+                  </button>
+                )}
+              </div>
+
+              {lbLoading || !leaderboard ? (
+                <div className="h-44 animate-pulse rounded-2xl bg-slate-900" />
+              ) : (
+                <div className="overflow-x-auto rounded-2xl border border-slate-800 bg-slate-900/75 p-4">
+                  <table className="w-full text-left text-sm tabular-nums">
+                    <thead>
+                      <tr className="border-b border-slate-800 text-xs text-slate-400">
+                        <th className="py-2 pr-3">#</th>
+                        <th className="py-2 pr-3">{t("pickem.player")}</th>
+                        <th className="px-3 py-2 text-center">{t("pickem.correct")}</th>
+                        <th className="px-3 py-2 text-center">{t("pickem.wrong")}</th>
+                        <th className="px-3 py-2 text-center">{t("pickem.pending")}</th>
+                        <th className="pl-3 py-2 text-right">{t("pickem.accuracy")}</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {leaderboard.entries.map((entry) => (
+                        <tr
+                          key={entry.user_id}
+                          className={`border-b border-slate-800/50 ${
+                            entry.user_id === user?.id ? "bg-[var(--team-surface-tint)]" : ""
+                          }`}
+                        >
+                          <td className="py-3 pr-3 font-extrabold text-amber-300">#{entry.rank}</td>
+                          <td className="py-3 pr-3 font-bold text-white">
+                            {entry.display_name}{" "}
+                            {entry.favorite_team && (
+                              <span className="ml-1 text-xs font-normal text-slate-400">
+                                ({entry.favorite_team})
+                              </span>
+                            )}
+                          </td>
+                          <td className="px-3 py-3 text-center font-bold text-emerald-400">
+                            {entry.correct}
+                          </td>
+                          <td className="px-3 py-3 text-center text-rose-400">{entry.wrong}</td>
+                          <td className="px-3 py-3 text-center text-amber-300">{entry.pending}</td>
+                          <td className="pl-3 py-3 text-right font-bold text-white">
+                            {entry.accuracy}%
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+          )}
         </div>
       )}
+
+      <AuthModal isOpen={authModalOpen} onClose={() => setAuthModalOpen(false)} />
     </div>
   );
 }

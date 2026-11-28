@@ -14,6 +14,10 @@ class Settings(BaseSettings):
     vapid_public_key: str = ""
     vapid_private_key: str = ""
     vapid_subject: str = "mailto:admin@gridironhub.local"
+    jwt_secret_key: str = "dev-insecure-change-me-in-production"
+    jwt_expire_minutes: int = 60 * 24 * 7
+    admin_api_key: str = ""
+    enable_scheduler: bool = True
 
     model_config = SettingsConfigDict(
         env_file=".env",

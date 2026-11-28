@@ -2,7 +2,7 @@
 
 from fastapi import APIRouter
 
-from app.api.v1 import games, glossary, history, news, push, standings, teams
+from app.api.v1 import auth, games, glossary, history, news, pickem, push, standings, teams
 
 api_router = APIRouter()
 
@@ -12,10 +12,12 @@ async def health_check() -> dict[str, str]:
     return {"status": "ok", "service": "gridiron-hub-api"}
 
 
+api_router.include_router(auth.router)
 api_router.include_router(games.router)
 api_router.include_router(teams.router)
 api_router.include_router(standings.router)
 api_router.include_router(history.router)
 api_router.include_router(news.router)
+api_router.include_router(pickem.router)
 api_router.include_router(glossary.router)
 api_router.include_router(push.router)

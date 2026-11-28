@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_asyn
 
 from app.api.v1 import games as games_router
 from app.api.v1 import news as news_router
+from app.api.v1 import pickem as pickem_router
 from app.api.v1 import standings as standings_router
 from app.api.v1 import teams as teams_router
 from app.core.cache import cache_store
@@ -551,3 +552,81 @@ def test_glossary_and_push_endpoints() -> None:
 
     assert res_del.status_code == 200
     assert res_del.json()["status"] == "unsubscribed"
+
+
+def test_auth_and_social_pickem_leagues() -> None:
+    cache_store.clear()
+    app.dependency_overrides[pickem_router.get_espn_client] = _mock_espn_client
+    with TestClient(app) as client:
+        # Registra 2 usuários com e-mails únicos
+        r1 = client.post(
+            "/api/v1/auth/register",
+            json={
+                "email": "alice.test@gridiron.local",
+                "display_name": "Alice",
+                "password": "secret123",
+                "favorite_team": "KC",
+                "region": "BR",
+            },
+        )
+        if r1.status_code == 409:
+            r1 = client.post("/api/v1/auth/login", json={"email": "alice.test@gridiron.local", "password": "secret123"})
+        assert r1.status_code in (200, 201)
+        t1 = r1.json()["access_token"]
+
+        r2 = client.post(
+            "/api/v1/auth/register",
+            json={
+                "email": "bob.test@gridiron.local",
+                "display_name": "Bob",
+                "password": "secret123",
+                "favorite_team": "BUF",
+                "region": "US",
+            },
+        )
+        if r2.status_code == 409:
+            r2 = client.post("/api/v1/auth/login", json={"email": "bob.test@gridiron.local", "password": "secret123"})
+        assert r2.status_code in (200, 201)
+        t2 = r2.json()["access_token"]
+
+        h1 = {"Authorization": f"Bearer {t1}"}
+        h2 = {"Authorization": f"Bearer {t2}"}
+
+        me_res = client.get("/api/v1/auth/me", headers=h1)
+        assert me_res.status_code == 200
+        assert me_res.json()["display_name"] == "Alice"
+
+        pref_res = client.patch("/api/v1/auth/me/preferences", headers=h1, json={"spoiler_free": True})
+        assert pref_res.status_code == 200
+        assert pref_res.json()["spoiler_free"] is True
+
+        # Alice acerta KC (vencedor do mock), Bob erra escolhendo BUF
+        p1 = client.put(
+            "/api/v1/pickem/picks",
+            headers=h1,
+            json={"picks": [{"game_id": "401772001", "season": 2026, "week": 12, "picked_team": "KC"}]},
+        )
+        p2 = client.put(
+            "/api/v1/pickem/picks",
+            headers=h2,
+            json={"picks": [{"game_id": "401772001", "season": 2026, "week": 12, "picked_team": "BUF"}]},
+        )
+        assert p1.status_code == 200 and p2.status_code == 200
+
+        lg = client.post("/api/v1/pickem/leagues", headers=h1, json={"name": "Bolão da Galera"})
+        assert lg.status_code == 201
+        league_id = lg.json()["id"]
+        invite_code = lg.json()["invite_code"]
+
+        joined = client.post("/api/v1/pickem/leagues/join", headers=h2, json={"invite_code": invite_code})
+        assert joined.status_code == 200
+        assert joined.json()["member_count"] >= 2
+
+        lb = client.get(f"/api/v1/pickem/leagues/{league_id}/leaderboard?season=2026&week=12", headers=h1)
+        assert lb.status_code == 200
+        entries = lb.json()["entries"]
+        assert entries[0]["display_name"] == "Alice"
+        assert entries[0]["correct"] == 1
+        assert entries[1]["display_name"] == "Bob"
+        assert entries[1]["wrong"] == 1
+    app.dependency_overrides.clear()

@@ -156,6 +156,8 @@
   "pickem": {
     "title": "Weekly Pick'em",
     "subtitle": "Pick winners before kickoff, track your accuracy, and share your picks.",
+    "tabPicks": "My Picks",
+    "tabLeagues": "Friend Leagues",
     "copySummary": "Copy Picks Summary",
     "copied": "Copied!",
     "record": "Record",
@@ -163,7 +165,30 @@
     "wrong": "Wrong",
     "pending": "Pending",
     "accuracy": "Accuracy",
-    "tapToPick": "Tap to pick"
+    "tapToPick": "Tap to pick",
+    "loginRequiredTitle": "Sign in to join Friend Leagues",
+    "loginRequiredBody": "Create a free account to sync your picks in the cloud and compete on private leaderboards.",
+    "createLeaguePlaceholder": "New league name...",
+    "createBtn": "Create League",
+    "joinCodePlaceholder": "Invite code (e.g. A7K9P2)",
+    "joinBtn": "Join",
+    "noLeagues": "You haven't joined any leagues yet. Create one or enter a friend's invite code!",
+    "inviteCode": "Code",
+    "player": "Player"
+  },
+  "auth": {
+    "modalTitle": "Gridiron Hub Account",
+    "profileTitle": "My Profile",
+    "loginTab": "Sign In",
+    "registerTab": "Create Account",
+    "nameLabel": "Display name",
+    "emailLabel": "Email",
+    "passwordLabel": "Password (min 6 chars)",
+    "loginBtn": "Sign In",
+    "registerBtn": "Create Account",
+    "syncPrefs": "Sync Preferences",
+    "synced": "Preferences saved to your account!",
+    "logout": "Sign Out"
   },
   "glossary": {
     "title": "NFL Glossary",
