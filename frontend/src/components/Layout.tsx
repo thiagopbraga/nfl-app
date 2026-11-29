@@ -88,10 +88,10 @@ export function Layout({ children }: { children: ReactNode }) {
         />
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-4 py-3">
           {/* Brand + Desktop Nav */}
-          <div className="flex items-center gap-4">
+          <div className="flex min-w-0 items-center gap-3">
             <NavLink to="/" className="flex items-center gap-2 shrink-0">
               <img src="/icons/icon.svg" alt="Gridiron Hub" className="h-8 w-8 rounded-lg" />
-              <div className="hidden xl:block">
+              <div className="hidden 2xl:block">
                 <div className="text-sm font-extrabold tracking-tight text-white">
                   {t("app.name")}
                 </div>
@@ -101,21 +101,21 @@ export function Layout({ children }: { children: ReactNode }) {
               </div>
             </NavLink>
 
-            <nav className="hidden items-center gap-1 lg:flex">
+            <nav className="hidden min-w-0 items-center gap-0.5 lg:flex">
               {navItems.map(({ to, label, icon: Icon }) => (
                 <NavLink
                   key={to}
                   to={to}
                   end={to === "/"}
                   className={({ isActive }) =>
-                    `inline-flex items-center gap-1.5 rounded-xl px-2.5 py-2 text-xs font-semibold transition ${
+                    `inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl px-2 py-1.5 text-xs font-semibold transition xl:px-2.5 ${
                       isActive
                         ? "bg-[var(--team-surface-tint)] text-white ring-1 ring-[var(--team-accent)]/50"
                         : "text-slate-400 hover:bg-slate-800/70 hover:text-white"
                     }`
                   }
                 >
-                  <Icon className="h-3.5 w-3.5" />
+                  <Icon className="h-3.5 w-3.5 shrink-0" />
                   {label}
                 </NavLink>
               ))}
@@ -123,20 +123,21 @@ export function Layout({ children }: { children: ReactNode }) {
           </div>
 
           {/* Utility Controls */}
-          <div className="flex items-center gap-1.5 sm:gap-2">
+          <div className="flex shrink-0 items-center gap-1.5">
             {/* Spoiler-Free Toggle */}
             <button
               type="button"
               onClick={toggleSpoilerFree}
+              aria-label={spoilerFree ? t("header.spoilerActive") : t("header.spoilerFree")}
               title={spoilerFree ? t("header.spoilerActive") : t("header.spoilerFree")}
-              className={`inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-xs font-semibold transition ${
+              className={`inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-xs font-semibold whitespace-nowrap transition ${
                 spoilerFree
                   ? "border-amber-500/60 bg-amber-500/15 text-amber-300"
                   : "border-slate-700 bg-slate-900 text-slate-300 hover:border-slate-500"
               }`}
             >
               {spoilerFree ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
-              <span className="hidden sm:inline">
+              <span className="hidden 2xl:inline">
                 {spoilerFree ? t("header.spoilerActive") : t("header.spoilerFree")}
               </span>
             </button>
@@ -145,6 +146,7 @@ export function Layout({ children }: { children: ReactNode }) {
             <button
               type="button"
               onClick={() => setNotifModalOpen(true)}
+              aria-label={t("notifications.title")}
               title={t("notifications.title")}
               className={`rounded-xl border p-1.5 transition ${
                 notifEnabled
@@ -165,6 +167,7 @@ export function Layout({ children }: { children: ReactNode }) {
                   key={code}
                   type="button"
                   onClick={() => setRegion(code)}
+                  aria-label={`${t("header.region")}: ${code}`}
                   className={`rounded-lg px-2 py-1 transition ${
                     region === code
                       ? "bg-slate-700 text-white"
@@ -180,6 +183,7 @@ export function Layout({ children }: { children: ReactNode }) {
             <button
               type="button"
               onClick={toggleLanguage}
+              aria-label={isPt ? "Mudar idioma para inglês" : "Switch language to Portuguese"}
               className="inline-flex items-center gap-1 rounded-xl border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-xs font-bold text-slate-200 transition hover:border-slate-500"
               title="PT-BR / EN-US"
             >
@@ -191,6 +195,7 @@ export function Layout({ children }: { children: ReactNode }) {
             <button
               type="button"
               onClick={() => setTeamModalOpen(true)}
+              aria-label={favTeamMeta ? `${t("header.myTeam")}: ${favTeamMeta.name}` : t("header.selectTeam")}
               className="inline-flex items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-xs font-semibold text-white transition hover:border-[var(--team-accent)]"
             >
               {favTeamMeta ? (
@@ -205,7 +210,7 @@ export function Layout({ children }: { children: ReactNode }) {
               ) : (
                 <>
                   <Star className="h-4 w-4 text-amber-400" />
-                  <span className="hidden sm:inline">{t("header.selectTeam")}</span>
+                  <span className="hidden xl:inline">{t("header.selectTeam")}</span>
                 </>
               )}
             </button>
@@ -214,6 +219,7 @@ export function Layout({ children }: { children: ReactNode }) {
             <button
               type="button"
               onClick={() => setAuthModalOpen(true)}
+              aria-label={authUser ? authUser.display_name : t("auth.loginBtn")}
               title={authUser ? authUser.display_name : t("auth.loginBtn")}
               className={`inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-xs font-semibold transition ${
                 authUser

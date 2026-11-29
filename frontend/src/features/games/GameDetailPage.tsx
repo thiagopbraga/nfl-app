@@ -95,7 +95,7 @@ export function GameDetailPage() {
             />
             <div>
               <div className="text-xl font-extrabold text-white">{game.away.team_name}</div>
-              <div className="text-xs text-slate-400">{game.away.record}</div>
+              {!spoilerFree && <div className="text-xs text-slate-400">{game.away.record}</div>}
             </div>
           </div>
 
@@ -108,7 +108,9 @@ export function GameDetailPage() {
               homeScore={game.home.score}
             />
             <span className="rounded-full bg-slate-800 px-3 py-1 text-xs font-semibold text-slate-300">
-              {game.status_detail}
+              {game.status_state === "pre"
+                ? formatGameDateTime(game.date_utc, i18n.language)
+                : game.status_detail}
             </span>
           </div>
 
@@ -116,7 +118,7 @@ export function GameDetailPage() {
           <div className="flex items-center justify-end gap-4 text-right">
             <div>
               <div className="text-xl font-extrabold text-white">{game.home.team_name}</div>
-              <div className="text-xs text-slate-400">{game.home.record}</div>
+              {!spoilerFree && <div className="text-xs text-slate-400">{game.home.record}</div>}
             </div>
             <img
               src={game.home.logo_url}

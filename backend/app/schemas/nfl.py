@@ -422,6 +422,7 @@ class UserProfileResponse(BaseModel):
     region: str
     locale: str
     spoiler_free: bool
+    is_admin: bool = False
 
 
 class AuthTokenResponse(BaseModel):

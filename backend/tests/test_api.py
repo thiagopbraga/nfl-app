@@ -1,5 +1,6 @@
 """Testes automatizados da API v1 e do serviço de transmissões."""
 
+import copy
 import json
 from typing import Any
 
@@ -16,7 +17,7 @@ from app.api.v1 import push as push_router
 from app.api.v1 import standings as standings_router
 from app.api.v1 import teams as teams_router
 from app.core.cache import cache_store
-from app.core.config import Settings
+from app.core.config import Settings, get_settings
 from app.core.database import Base
 from app.main import app
 from app.models.entities import HistoricalGame, PushSubscription
@@ -27,7 +28,7 @@ from app.services.nflverse_service import get_head_to_head, get_super_bowls, nor
 from app.services.playoff_service import build_playoff_picture
 from app.services.push_worker import check_and_dispatch_alerts
 from app.services.rss_service import parse_rss_content
-from app.services.translator_service import translate_news_article
+from app.services.translator_service import TranslationUnavailableError, translate_news_article
 
 MOCK_SCOREBOARD: dict[str, Any] = {
     "season": {"year": 2026, "type": 2},
@@ -257,6 +258,23 @@ def _mock_transport(request: httpx.Request) -> httpx.Response:
 
 def _mock_espn_client() -> ESPNClient:
     return ESPNClient(transport=httpx.MockTransport(_mock_transport))
+
+
+def _mock_pre_espn_client() -> ESPNClient:
+    pre_scoreboard = copy.deepcopy(MOCK_SCOREBOARD)
+    pre_scoreboard["events"][0]["date"] = "2099-12-01T01:15Z"
+    pre_scoreboard["events"][0]["competitions"][0]["status"] = {
+        "period": 0,
+        "displayClock": "0:00",
+        "type": {"state": "pre", "shortDetail": "12/1 - 8:15 PM EST"},
+    }
+
+    def _pre_transport(request: httpx.Request) -> httpx.Response:
+        if "scoreboard" in str(request.url):
+            return httpx.Response(200, text=json.dumps(pre_scoreboard))
+        return _mock_transport(request)
+
+    return ESPNClient(transport=httpx.MockTransport(_pre_transport))
 
 
 def test_health_endpoint() -> None:
@@ -604,6 +622,16 @@ def test_auth_and_social_pickem_leagues() -> None:
         assert pref_res.status_code == 200
         assert pref_res.json()["spoiler_free"] is True
 
+        # Rejeita time inválido e permite palpites enquanto o jogo está em "pre"
+        app.dependency_overrides[pickem_router.get_espn_client] = _mock_pre_espn_client
+        cache_store.clear()
+        bad_team = client.put(
+            "/api/v1/pickem/picks",
+            headers=h1,
+            json={"picks": [{"game_id": "401772001", "season": 2026, "week": 12, "picked_team": "XYZ"}]},
+        )
+        assert bad_team.status_code == 400
+
         # Alice acerta KC (vencedor do mock), Bob erra escolhendo BUF
         p1 = client.put(
             "/api/v1/pickem/picks",
@@ -616,6 +644,16 @@ def test_auth_and_social_pickem_leagues() -> None:
             json={"picks": [{"game_id": "401772001", "season": 2026, "week": 12, "picked_team": "BUF"}]},
         )
         assert p1.status_code == 200 and p2.status_code == 200
+
+        # Após kickoff / jogo finalizado ("post"), novo palpite deve ser bloqueado com 400
+        app.dependency_overrides[pickem_router.get_espn_client] = _mock_espn_client
+        cache_store.clear()
+        late_pick = client.put(
+            "/api/v1/pickem/picks",
+            headers=h1,
+            json={"picks": [{"game_id": "401772001", "season": 2026, "week": 12, "picked_team": "KC"}]},
+        )
+        assert late_pick.status_code == 400
 
         lg = client.post("/api/v1/pickem/leagues", headers=h1, json={"name": "Bolão da Galera"})
         assert lg.status_code == 201
@@ -679,42 +717,74 @@ async def test_push_worker_deduplication_and_status() -> None:
     assert "checked_subscriptions" in res_check.json()
 
 
-def test_brazil_spotlight_highlights_and_broadcast_curation() -> None:
+def test_brazil_spotlight_highlights_and_broadcast_curation(monkeypatch: pytest.MonkeyPatch) -> None:
     cache_store.clear()
     app.dependency_overrides[games_router.get_espn_client] = _mock_espn_client
     app.dependency_overrides[brazil_router.get_espn_client] = _mock_espn_client
-    with TestClient(app) as client:
-        # Spotlight brasileiro
-        res_br = client.get("/api/v1/brazil-spotlight?lang=pt-BR")
-        assert res_br.status_code == 200
-        br_data = res_br.json()
-        assert any(p["name"] == "Cairo Santos" for p in br_data["players"])
-        assert len(br_data["international_highlights"]) >= 1
+    monkeypatch.setenv("ADMIN_API_KEY", "qa-admin-secret")
+    get_settings.cache_clear()
+    try:
+        with TestClient(app) as client:
+            # Spotlight brasileiro
+            res_br = client.get("/api/v1/brazil-spotlight?lang=pt-BR")
+            assert res_br.status_code == 200
+            br_data = res_br.json()
+            assert any(p["name"] == "Cairo Santos" for p in br_data["players"])
+            assert len(br_data["international_highlights"]) >= 1
 
-        # Game detail traz youtube_highlights_url para jogo finalizado
-        res_detail = client.get("/api/v1/games/401772001?region=BR")
-        assert res_detail.status_code == 200
-        assert "youtube.com/results" in (res_detail.json()["youtube_highlights_url"] or "")
+            # Game detail traz youtube_highlights_url para jogo finalizado
+            res_detail = client.get("/api/v1/games/401772001?region=BR")
+            assert res_detail.status_code == 200
+            assert "youtube.com/results" in (res_detail.json()["youtube_highlights_url"] or "")
 
-        # Curadoria semanal BR: salvar override com CazéTV para o jogo 401772001
-        res_put = client.put(
-            "/api/v1/broadcasts/overrides/401772001",
-            json={"providers": ["dazn_gamepass", "cazetv"], "custom_note": "Transmissão especial BR"},
-        )
-        assert res_put.status_code == 200
+            # Curadoria sem autenticação -> 401
+            unauth_put = client.put(
+                "/api/v1/broadcasts/overrides/401772001",
+                json={"providers": ["dazn_gamepass", "cazetv"], "custom_note": "Transmissão especial BR"},
+            )
+            assert unauth_put.status_code == 401
 
-        res_list = client.get("/api/v1/broadcasts/overrides")
-        assert res_list.status_code == 200
-        assert any(ov["game_id"] == "401772001" for ov in res_list.json()["overrides"])
+            # Usuário comum (não admin) -> 403
+            reg = client.post(
+                "/api/v1/auth/register",
+                json={"email": "viewer.qa@gridiron.local", "display_name": "Viewer", "password": "secret123"},
+            )
+            if reg.status_code == 409:
+                reg = client.post(
+                    "/api/v1/auth/login",
+                    json={"email": "viewer.qa@gridiron.local", "password": "secret123"},
+                )
+            viewer_headers = {"Authorization": f"Bearer {reg.json()['access_token']}"}
+            forbidden_put = client.put(
+                "/api/v1/broadcasts/overrides/401772001",
+                headers=viewer_headers,
+                json={"providers": ["dazn_gamepass", "cazetv"]},
+            )
+            assert forbidden_put.status_code == 403
 
-        res_games = client.get("/api/v1/games?region=BR")
-        assert res_games.status_code == 200
-        b_names = [b["name"] for b in res_games.json()["games"][0]["broadcasts"]]
-        assert "CazéTV (YouTube)" in b_names
+            # Admin autenticado via X-Admin-Key -> 200
+            admin_headers = {"X-Admin-Key": "qa-admin-secret"}
+            res_put = client.put(
+                "/api/v1/broadcasts/overrides/401772001",
+                headers=admin_headers,
+                json={"providers": ["dazn_gamepass", "cazetv"], "custom_note": "Transmissão especial BR"},
+            )
+            assert res_put.status_code == 200
 
-        res_del = client.delete("/api/v1/broadcasts/overrides/401772001")
-        assert res_del.status_code == 200
-    app.dependency_overrides.clear()
+            res_list = client.get("/api/v1/broadcasts/overrides")
+            assert res_list.status_code == 200
+            assert any(ov["game_id"] == "401772001" for ov in res_list.json()["overrides"])
+
+            res_games = client.get("/api/v1/games?region=BR")
+            assert res_games.status_code == 200
+            b_names = [b["name"] for b in res_games.json()["games"][0]["broadcasts"]]
+            assert "CazéTV (YouTube)" in b_names
+
+            res_del = client.delete("/api/v1/broadcasts/overrides/401772001", headers=admin_headers)
+            assert res_del.status_code == 200
+    finally:
+        get_settings.cache_clear()
+        app.dependency_overrides.clear()
 
 
 def test_database_url_normalization_for_cloud() -> None:
@@ -725,3 +795,154 @@ def test_database_url_normalization_for_cloud() -> None:
     assert s1.sqlalchemy_database_url == "postgresql+asyncpg://user:pass@host:5432/dbname"
     assert s2.sqlalchemy_database_url == "postgresql+asyncpg://user:pass@host:5432/dbname"
     assert s3.sqlalchemy_database_url == "sqlite+aiosqlite:///./nfl_app.db"
+
+
+def test_resolve_broadcasts_us_summary_and_pt_country_eua() -> None:
+    us_event = {
+        "id": "401873099",
+        "date": "2026-11-29T18:00Z",
+        "competitions": [
+            {
+                "broadcasts": [{"media": {"shortName": "CBS"}}],
+                "venue": {"fullName": "Empower Field at Mile High", "address": {"city": "Denver", "country": "USA"}},
+            }
+        ],
+    }
+    us_summary_channels = resolve_broadcasts(event=us_event, region="US", lang="en-US")
+    assert any(b.name == "CBS" for b in us_summary_channels)
+
+    br_event_eua = {
+        "id": "401873099",
+        "date": "2026-11-29T18:00Z",
+        "competitions": [
+            {
+                "broadcasts": [{"names": ["CBS"]}],
+                "venue": {"fullName": "Empower Field at Mile High", "address": {"city": "Denver", "country": "EUA"}},
+            }
+        ],
+    }
+    br_domestic_eua = resolve_broadcasts(event=br_event_eua, region="BR", lang="pt-BR")
+    assert not any(b.id == "cazetv" for b in br_domestic_eua)
+
+
+@pytest.mark.asyncio
+async def test_roster_practice_squad_defense_and_venue_alias() -> None:
+    def _custom_transport(request: httpx.Request) -> httpx.Response:
+        url = str(request.url)
+        if "scoreboard" in url:
+            sb = copy.deepcopy(MOCK_SCOREBOARD)
+            sb["events"][0]["competitions"][0]["venue"] = {
+                "fullName": "Reliant Stadium",
+                "address": {"city": "Houston", "country": "EUA"},
+            }
+            return httpx.Response(200, text=json.dumps(sb))
+        if "/teams/34/roster" in url:
+            return httpx.Response(
+                200,
+                text=json.dumps(
+                    {
+                        "athletes": [
+                            {
+                                "position": "practiceSquad",
+                                "items": [
+                                    {
+                                        "id": "999",
+                                        "fullName": "Ethan Downs",
+                                        "jersey": "44",
+                                        "position": {"abbreviation": "LB"},
+                                        "experience": {"years": 0},
+                                        "status": {"name": "Practice Squad"},
+                                    }
+                                ],
+                            }
+                        ]
+                    }
+                ),
+            )
+        if "/teams/34" in url:
+            return httpx.Response(200, text=json.dumps({"team": {"standingSummary": "2nd in AFC South"}}))
+        return httpx.Response(200, text=json.dumps({"events": [], "results": {"stats": {"categories": []}}}))
+
+    cache_store.clear()
+    client = ESPNClient(transport=httpx.MockTransport(_custom_transport))
+    sb = await client.get_scoreboard(season=2026, season_type=2, week=12, region="BR", lang="pt-BR")
+    assert sb.games[0].venue == "NRG Stadium"
+
+    detail = await client.get_team_detail(abbr="HOU")
+    assert detail is not None
+    assert len(detail.roster) == 1
+    assert detail.roster[0].unit == "defense"
+
+
+@pytest.mark.asyncio
+async def test_news_translation_mymemory_and_503_on_outage(monkeypatch: pytest.MonkeyPatch) -> None:
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    async with engine.begin() as conn:
+        await conn.run_sync(Base.metadata.create_all)
+    session_factory = async_sessionmaker(bind=engine, class_=AsyncSession, expire_on_commit=False)
+
+    def _mymemory_ok(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            200,
+            json={"responseStatus": 200, "responseData": {"translatedText": "Chefe vence jogo em casa."}},
+        )
+
+    req = TranslateNewsRequest(
+        article_id="art-mm-1",
+        title="Chiefs win at home",
+        description="Kansas City controlled the fourth quarter.",
+    )
+    async with session_factory() as db:
+        res = await translate_news_article(req, db=db, transport=httpx.MockTransport(_mymemory_ok))
+        assert res.provider == "mymemory"
+        assert "Chefe vence" in res.translated_title
+
+    def _all_fail(_request: httpx.Request) -> httpx.Response:
+        return httpx.Response(429, text="rate limited")
+
+    req_fail = TranslateNewsRequest(article_id="art-fail-1", title="Headline", description="Body")
+    async with session_factory() as db:
+        with pytest.raises(TranslationUnavailableError):
+            await translate_news_article(req_fail, db=db, transport=httpx.MockTransport(_all_fail))
+    await engine.dispose()
+
+    async def _raise_unavailable(*_args: Any, **_kwargs: Any) -> Any:
+        raise TranslationUnavailableError("down")
+
+    monkeypatch.setattr(news_router, "translate_news_article", _raise_unavailable)
+    with TestClient(app) as client:
+        http_res = client.post(
+            "/api/v1/news/translate",
+            json={"article_id": "art-503", "title": "Title", "description": "Body"},
+        )
+    assert http_res.status_code == 503
+
+
+def test_rss_unescape_and_timezone_normalization() -> None:
+    xml = """<?xml version="1.0" encoding="UTF-8"?>
+    <rss version="2.0"><channel><title>ge</title>
+    <item>
+      <title>ESPN&amp;#8217;s Chiefs win big</title>
+      <link>https://ge.globo.com/nfl/1</link>
+      <description>&lt;p&gt;Patrick Mahomes&#8217; pass wins it.&lt;/p&gt;</description>
+      <pubDate>2026-11-27T23:00:55</pubDate>
+    </item>
+    </channel></rss>"""
+    items = parse_rss_content(xml, source="ge / Globo", language="pt", teams=load_teams_meta())
+    assert len(items) == 1
+    assert "’" in items[0].title
+    assert "&#8217;" not in (items[0].description or "")
+    assert items[0].published_at is not None and (
+        items[0].published_at.endswith("Z") or items[0].published_at.endswith("+00:00")
+    )
+
+
+def test_validation_error_redacts_password() -> None:
+    with TestClient(app) as client:
+        res = client.post(
+            "/api/v1/auth/register",
+            json={"email": "short@test.local", "display_name": "Short", "password": "123"},
+        )
+    assert res.status_code == 422
+    assert "123" not in res.text
+    assert any(err.get("input") == "[REDACTED]" for err in res.json()["detail"])

@@ -36,19 +36,15 @@ def normalize_historical_abbr(abbr: str | None) -> str:
 
 
 def _load_schedules_sync(seasons: list[int]) -> list[dict[str, Any]]:
-    """Carrega schedules do nflverse reduzindo o ano máximo se a temporada atual ainda estiver indisponível."""
-    candidates = list(seasons)
-    last_exc: Exception | None = None
-    while candidates:
+    """Carrega schedules do nflverse temporada a temporada, tolerando anos ainda indisponíveis."""
+    all_rows: list[dict[str, Any]] = []
+    for yr in seasons:
         try:
-            df = nfl.load_schedules(candidates)
-            return df.to_dicts()
-        except Exception as exc:
-            last_exc = exc
-            candidates = candidates[:-1]
-    if last_exc is not None:
-        raise last_exc
-    return []
+            df = nfl.load_schedules([yr])
+            all_rows.extend(df.to_dicts())
+        except Exception:
+            continue
+    return all_rows
 
 
 def _to_int_or_none(val: Any) -> int | None:
@@ -62,29 +58,40 @@ def _to_int_or_none(val: Any) -> int | None:
 
 async def ensure_history_synced(
     db: AsyncSession,
-    start_season: int = 2016,
+    start_season: int = 2006,
     end_season: int | None = None,
     force: bool = False,
 ) -> int:
-    """Garante que os jogos históricos estejam persistidos no SQLite; retorna quantidade total."""
-    resolved_end = end_season or (datetime.now().year - 1)
+    """Garante que os jogos históricos (2006 até temporada atual) estejam persistidos no banco."""
+    resolved_end = end_season or datetime.now().year
     if resolved_end < start_season:
         resolved_end = start_season
 
-    existing_count = await db.scalar(select(func.count()).select_from(HistoricalGame))
-    if existing_count and existing_count > 0 and not force:
-        return int(existing_count)
+    existing_count = int(await db.scalar(select(func.count()).select_from(HistoricalGame)) or 0)
 
-    seasons = list(range(start_season, resolved_end + 1))
-    rows = await asyncio.to_thread(_load_schedules_sync, seasons)
+    seasons_to_fetch: list[int] = []
+    if force or existing_count == 0:
+        seasons_to_fetch = list(range(start_season, resolved_end + 1))
+    elif existing_count >= 50:
+        min_db = await db.scalar(select(func.min(HistoricalGame.season)))
+        max_db = await db.scalar(select(func.max(HistoricalGame.season)))
+        if min_db is not None and int(min_db) > start_season:
+            seasons_to_fetch.extend(range(start_season, int(min_db)))
+        if max_db is not None and int(max_db) < resolved_end:
+            seasons_to_fetch.extend(range(int(max_db) + 1, resolved_end + 1))
+
+    if not seasons_to_fetch:
+        return existing_count
+
+    rows = await asyncio.to_thread(_load_schedules_sync, seasons_to_fetch)
     if not rows:
-        return int(existing_count or 0)
+        return existing_count
 
     if force:
         await db.execute(delete(HistoricalGame))
 
-    records: list[HistoricalGame] = []
     seen_ids: set[str] = set()
+    upserted = 0
     for row in rows:
         gid = str(row.get("game_id") or "").strip()
         if not gid or gid in seen_ids:
@@ -93,25 +100,24 @@ async def ensure_history_synced(
 
         away_score = _to_int_or_none(row.get("away_score"))
         home_score = _to_int_or_none(row.get("home_score"))
-        records.append(
-            HistoricalGame(
-                game_id=gid,
-                season=int(row.get("season") or start_season),
-                game_type=str(row.get("game_type") or "REG"),
-                week=int(row.get("week") or 1),
-                gameday=str(row.get("gameday") or ""),
-                away_team=normalize_historical_abbr(row.get("away_team")),
-                home_team=normalize_historical_abbr(row.get("home_team")),
-                away_score=away_score,
-                home_score=home_score,
-                stadium=str(row.get("stadium")) if row.get("stadium") else None,
-                overtime=bool(row.get("overtime") or 0),
-            )
+        obj = HistoricalGame(
+            game_id=gid,
+            season=int(row.get("season") or start_season),
+            game_type=str(row.get("game_type") or "REG"),
+            week=int(row.get("week") or 1),
+            gameday=str(row.get("gameday") or ""),
+            away_team=normalize_historical_abbr(row.get("away_team")),
+            home_team=normalize_historical_abbr(row.get("home_team")),
+            away_score=away_score,
+            home_score=home_score,
+            stadium=str(row.get("stadium")) if row.get("stadium") else None,
+            overtime=bool(row.get("overtime") or 0),
         )
+        await db.merge(obj)
+        upserted += 1
 
-    db.add_all(records)
     await db.commit()
-    return len(records)
+    return upserted if force else int(await db.scalar(select(func.count()).select_from(HistoricalGame)) or upserted)
 
 
 def _to_game_item(row: HistoricalGame) -> HistoricalGameItem:
@@ -183,13 +189,14 @@ async def get_super_bowls(db: AsyncSession, limit: int = 15) -> list[SuperBowlEn
 
 async def get_seasons_summary(
     db: AsyncSession,
-    from_year: int = 2016,
-    to_year: int = 2025,
+    from_year: int = 2006,
+    to_year: int | None = None,
 ) -> HistorySeasonsResponse:
-    await ensure_history_synced(db, start_season=min(from_year, 2016), end_season=to_year)
+    resolved_to = to_year or datetime.now().year
+    await ensure_history_synced(db, start_season=min(from_year, 2006), end_season=resolved_to)
     stmt = (
         select(HistoricalGame)
-        .where(HistoricalGame.season >= from_year, HistoricalGame.season <= to_year)
+        .where(HistoricalGame.season >= from_year, HistoricalGame.season <= resolved_to)
         .order_by(HistoricalGame.season.desc(), HistoricalGame.week.asc())
     )
     rows = (await db.execute(stmt)).scalars().all()
@@ -265,7 +272,8 @@ async def get_head_to_head(
     team_b: str,
     years: int = 10,
 ) -> HeadToHeadResponse | None:
-    await ensure_history_synced(db)
+    target_start = min(2006, datetime.now().year - years + 1)
+    await ensure_history_synced(db, start_season=target_start, end_season=datetime.now().year)
     abbr_a = normalize_historical_abbr(team_a)
     abbr_b = normalize_historical_abbr(team_b)
     teams_map = teams_by_abbr()

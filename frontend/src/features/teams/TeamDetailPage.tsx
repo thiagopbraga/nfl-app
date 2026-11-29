@@ -25,7 +25,22 @@ export function TeamDetailPage() {
   const favoriteTeam = usePreferencesStore((s) => s.favoriteTeam);
   const setFavoriteTeam = usePreferencesStore((s) => s.setFavoriteTeam);
   const spoilerFree = usePreferencesStore((s) => s.spoilerFree);
+  const revealedGameIds = usePreferencesStore((s) => s.revealedGameIds);
+  const revealGame = usePreferencesStore((s) => s.revealGame);
   const includeEnglishNews = usePreferencesStore((s) => s.includeEnglishNews);
+
+  const translateStatus = (raw?: string | null) => {
+    if (!raw) return "";
+    const key = raw.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "");
+    return t(`teamDetail.status_${key}`, { defaultValue: raw });
+  };
+
+  const formatExperience = (years: number | null) => {
+    if (years === null) return "";
+    if (years === 0) return t("teamDetail.rookie");
+    if (years === 1) return t("teamDetail.expOne");
+    return `${years} ${t("teamDetail.expYears")}`;
+  };
 
   const [activeTab, setActiveTab] = useState<TabKey>("schedule");
   const [unitFilter, setUnitFilter] = useState<"all" | "offense" | "defense" | "special_teams">("all");
@@ -115,14 +130,14 @@ export function TeamDetailPage() {
             <img src={team.logo_url} alt={team.name} className="h-20 w-20 object-contain" />
             <div>
               <div className="text-xs font-bold uppercase tracking-wider text-slate-300">
-                {team.conference} {team.division} {team.record ? `• ${team.record}` : ""}
+                {team.conference} {team.division} {!spoilerFree && team.record ? `• ${team.record}` : ""}
               </div>
               <h1 className="mt-0.5 text-2xl font-extrabold text-white sm:text-3xl">
                 {team.name}
               </h1>
               <p className="mt-1 text-sm text-slate-300">
                 {team.stadium}
-                {standing_summary ? ` • ${standing_summary}` : ""}
+                {!spoilerFree && standing_summary ? ` • ${standing_summary}` : ""}
               </p>
             </div>
           </div>
@@ -211,25 +226,46 @@ export function TeamDetailPage() {
                 </div>
 
                 <div className="text-right">
-                  {item.status_state === "post" && !spoilerFree ? (
-                    <span
-                      className={`inline-flex items-center gap-2 rounded-lg px-3 py-1 text-xs font-bold tabular-nums ${
-                        item.result === "W"
-                          ? "bg-emerald-500/15 text-emerald-300"
-                          : item.result === "L"
-                            ? "bg-rose-500/15 text-rose-300"
-                            : "bg-slate-800 text-slate-200"
-                      }`}
-                    >
-                      {item.result} {item.team_score} - {item.opponent_score}
-                    </span>
-                  ) : item.status_state === "post" && spoilerFree ? (
-                    <span className="rounded-lg bg-amber-500/10 px-2.5 py-1 text-xs font-semibold text-amber-300">
-                      {t("games.spoilerHidden")}
-                    </span>
-                  ) : (
-                    <span className="text-xs font-medium text-slate-400">{item.status_detail}</span>
-                  )}
+                  {(() => {
+                    const isRevealed = !spoilerFree || revealedGameIds.includes(item.game_id);
+                    if (item.status_state === "post" && isRevealed) {
+                      return (
+                        <span
+                          className={`inline-flex items-center gap-2 rounded-lg px-3 py-1 text-xs font-bold tabular-nums ${
+                            item.result === "W"
+                              ? "bg-emerald-500/15 text-emerald-300"
+                              : item.result === "L"
+                                ? "bg-rose-500/15 text-rose-300"
+                                : "bg-slate-800 text-slate-200"
+                          }`}
+                        >
+                          {item.result} {item.team_score} - {item.opponent_score}
+                        </span>
+                      );
+                    }
+                    if (item.status_state === "post") {
+                      return (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            revealGame(item.game_id);
+                          }}
+                          className="rounded-lg bg-amber-500/15 px-2.5 py-1 text-xs font-semibold text-amber-300 transition hover:bg-amber-500/25"
+                        >
+                          {t("games.revealScore")}
+                        </button>
+                      );
+                    }
+                    return (
+                      <span className="text-xs font-medium text-slate-400">
+                        {item.status_state === "pre"
+                          ? formatGameDateTime(item.date_utc, i18n.language)
+                          : item.status_detail}
+                      </span>
+                    );
+                  })()}
                 </div>
               </Link>
             ))
@@ -307,10 +343,8 @@ export function TeamDetailPage() {
                     {player.weight ? ` • ${player.weight}` : ""}
                   </div>
                   <div className="text-[11px] text-slate-500">
-                    {player.experience !== null
-                      ? `${player.experience} ${t("teamDetail.expYears")}`
-                      : ""}
-                    {player.status ? ` • ${player.status}` : ""}
+                    {formatExperience(player.experience)}
+                    {player.status ? ` • ${translateStatus(player.status)}` : ""}
                   </div>
                 </div>
               </div>
@@ -343,7 +377,7 @@ export function TeamDetailPage() {
                   </div>
                 </div>
                 <span className="self-start rounded-lg bg-amber-500/15 px-3 py-1 text-xs font-bold text-amber-300 sm:self-center">
-                  {inj.status}
+                  {translateStatus(inj.status)}
                 </span>
               </div>
             ))

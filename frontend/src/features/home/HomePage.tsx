@@ -16,6 +16,7 @@ export function HomePage() {
 
   const favoriteTeam = usePreferencesStore((s) => s.favoriteTeam);
   const region = usePreferencesStore((s) => s.region);
+  const spoilerFree = usePreferencesStore((s) => s.spoilerFree);
   const includeEnglishNews = usePreferencesStore((s) => s.includeEnglishNews);
 
   const { data: teamsData } = useQuery({
@@ -77,7 +78,7 @@ export function HomePage() {
                 </h1>
                 <p className="mt-1 text-sm text-slate-300">
                   {favTeamMeta.conference} {favTeamMeta.division}
-                  {favTeamMeta.record ? ` • ${favTeamMeta.record}` : ""} • {favTeamMeta.stadium}
+                  {!spoilerFree && favTeamMeta.record ? ` • ${favTeamMeta.record}` : ""} • {favTeamMeta.stadium}
                 </p>
               </div>
             </div>

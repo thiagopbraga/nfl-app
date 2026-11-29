@@ -47,6 +47,12 @@ def _extract_us_network_names(event: dict[str, Any]) -> list[str]:
             cleaned = str(name).strip()
             if cleaned and cleaned not in names:
                 names.append(cleaned)
+        media = broadcast.get("media") or {}
+        for key in ("shortName", "name"):
+            media_name = str(media.get(key) or "").strip()
+            if media_name and media_name not in names:
+                names.append(media_name)
+                break
 
     for geo in comp.get("geoBroadcasts") or []:
         market = (geo.get("market") or {}).get("type", "").lower()
@@ -74,13 +80,24 @@ def _is_primetime_or_national(event: dict[str, Any], us_networks: list[str], rul
     return False
 
 
+DOMESTIC_COUNTRIES = {
+    "USA",
+    "UNITED STATES",
+    "UNITED STATES OF AMERICA",
+    "US",
+    "EUA",
+    "ESTADOS UNIDOS",
+    "ESTADOS UNIDOS DA AMÉRICA",
+}
+
+
 def _is_special_international_game(event: dict[str, Any]) -> bool:
     competitions = event.get("competitions") or []
     if not competitions:
         return False
     venue = competitions[0].get("venue") or {}
-    country = ((venue.get("address") or {}).get("country") or "").upper()
-    if country and country not in ("USA", "UNITED STATES", "US"):
+    country = ((venue.get("address") or {}).get("country") or "").strip().upper()
+    if country and country not in DOMESTIC_COUNTRIES:
         return True
     notes = competitions[0].get("notes") or []
     for note in notes:

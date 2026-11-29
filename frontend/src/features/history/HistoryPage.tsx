@@ -9,9 +9,10 @@ import {
   fetchTeams,
 } from "../../services/api";
 import { usePreferencesStore } from "../../store/usePreferencesStore";
+import { formatCalendarDate } from "../../utils/formatDate";
 
 export function HistoryPage() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const favoriteTeam = usePreferencesStore((s) => s.favoriteTeam);
 
   const [tab, setTab] = useState<"seasons" | "h2h">("seasons");
@@ -33,7 +34,7 @@ export function HistoryPage() {
 
   const { data: seasonsData, isLoading: seasonsLoading } = useQuery({
     queryKey: ["history", "seasons"],
-    queryFn: () => fetchHistorySeasons(2016, 2025),
+    queryFn: () => fetchHistorySeasons(2006, new Date().getFullYear()),
     enabled: tab === "seasons",
   });
 
@@ -107,7 +108,7 @@ export function HistoryPage() {
                       <span className="font-bold text-amber-300">
                         {t("games.season")} {sb.season}
                       </span>
-                      <span>{sb.gameday}</span>
+                      <span>{formatCalendarDate(sb.gameday, i18n.language)}</span>
                     </div>
 
                     <div className="flex items-center justify-between gap-3">
@@ -358,7 +359,9 @@ export function HistoryPage() {
                           <span className="font-bold text-[var(--team-accent)]">
                             {g.season} • {g.game_type === "REG" ? `W${g.week}` : g.game_type}
                           </span>
-                          <span className="text-slate-400">{g.gameday}</span>
+                          <span className="text-slate-400">
+                            {formatCalendarDate(g.gameday, i18n.language)}
+                          </span>
                         </div>
                         <div className="font-bold text-white">
                           {g.away_team} {g.away_score ?? "-"} @ {g.home_score ?? "-"} {g.home_team}

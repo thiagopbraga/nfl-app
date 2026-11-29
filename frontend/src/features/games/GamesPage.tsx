@@ -6,7 +6,7 @@ import { GameCard } from "../../components/GameCard";
 import { fetchGames } from "../../services/api";
 import { usePreferencesStore } from "../../store/usePreferencesStore";
 import type { GameCard as GameCardType } from "../../types/nfl";
-import { formatDayGroupHeader, getLocalDayKey } from "../../utils/formatDate";
+import { formatDayGroupHeader, formatWeekLabel, getLocalDayKey } from "../../utils/formatDate";
 
 const CURRENT_YEAR = new Date().getFullYear();
 const SEASONS = Array.from({ length: 8 }, (_, idx) => CURRENT_YEAR - idx);
@@ -37,7 +37,9 @@ export function GamesPage() {
   });
 
   const filteredGames = useMemo(() => {
-    const games = data?.games ?? [];
+    const games = [...(data?.games ?? [])].sort(
+      (a, b) => new Date(a.date_utc).getTime() - new Date(b.date_utc).getTime()
+    );
     const q = teamQuery.trim().toLowerCase();
     if (!q) return games;
     return games.filter(
@@ -142,7 +144,7 @@ export function GamesPage() {
                 }))
             ).map((w) => (
               <option key={w.week} value={w.week}>
-                {w.label}
+                {formatWeekLabel(w.label, i18n.language)}
               </option>
             ))}
           </select>

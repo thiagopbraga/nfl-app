@@ -334,16 +334,23 @@ export async function saveBroadcastOverride(
 ): Promise<BroadcastOverrideItem> {
   const response = await fetch(`${API_BASE}/broadcasts/overrides/${encodeURIComponent(gameId)}`, {
     method: "PUT",
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", ...authHeaders() },
     body: JSON.stringify({ providers, custom_note: custom_note || null }),
   });
-  if (!response.ok) throw new Error(`Override error (${response.status})`);
+  if (!response.ok) {
+    const err = await response.json().catch(() => ({}));
+    throw new Error(err.detail || `Override error (${response.status})`);
+  }
   return response.json() as Promise<BroadcastOverrideItem>;
 }
 
 export async function deleteBroadcastOverride(gameId: string): Promise<void> {
   const response = await fetch(`${API_BASE}/broadcasts/overrides/${encodeURIComponent(gameId)}`, {
     method: "DELETE",
+    headers: { ...authHeaders() },
   });
-  if (!response.ok) throw new Error(`Delete override error (${response.status})`);
+  if (!response.ok) {
+    const err = await response.json().catch(() => ({}));
+    throw new Error(err.detail || `Delete override error (${response.status})`);
+  }
 }

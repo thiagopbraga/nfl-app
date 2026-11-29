@@ -17,6 +17,7 @@ class Settings(BaseSettings):
     jwt_secret_key: str = "dev-insecure-change-me-in-production"
     jwt_expire_minutes: int = 60 * 24 * 7
     admin_api_key: str = ""
+    admin_emails: str = ""
     enable_scheduler: bool = True
 
     model_config = SettingsConfigDict(
@@ -28,6 +29,10 @@ class Settings(BaseSettings):
     @property
     def cors_origins_list(self) -> list[str]:
         return [origin.strip() for origin in self.cors_origins.split(",") if origin.strip()]
+
+    @property
+    def admin_emails_set(self) -> set[str]:
+        return {e.strip().lower() for e in self.admin_emails.split(",") if e.strip()}
 
     @property
     def sqlalchemy_database_url(self) -> str:

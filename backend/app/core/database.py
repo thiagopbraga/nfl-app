@@ -1,7 +1,7 @@
 """Configuração assíncrona do banco SQLite via SQLAlchemy 2.0."""
 
 from collections.abc import AsyncGenerator
-from sqlalchemy import String
+from sqlalchemy import String, text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
@@ -41,6 +41,13 @@ async def init_db() -> None:
 
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
+        try:
+            await conn.execute(
+                text("ALTER TABLE users ADD COLUMN is_admin BOOLEAN NOT NULL DEFAULT FALSE")
+            )
+        except Exception:
+            # Coluna já existe em bancos novos ou já migrados
+            pass
 
 
 async def get_db() -> AsyncGenerator[AsyncSession, None]:

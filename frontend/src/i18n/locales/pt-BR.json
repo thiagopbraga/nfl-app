@@ -109,7 +109,17 @@
     "noSchedule": "Nenhum jogo encontrado no calendário.",
     "home": "Casa",
     "away": "Fora",
-    "expYears": "anos"
+    "expYears": "anos",
+    "expOne": "1 ano",
+    "rookie": "Novato",
+    "status_active": "Ativo",
+    "status_questionable": "Duvidoso (Questionable)",
+    "status_doubtful": "Improvável (Doubtful)",
+    "status_out": "Fora (Out)",
+    "status_injured_reserve": "Reserva de Lesionados (IR)",
+    "status_practice_squad": "Practice Squad",
+    "status_day_to_day": "Avaliação diária (Day-To-Day)",
+    "status_suspended": "Suspenso"
   },
   "news": {
     "title": "Notícias da NFL",
@@ -123,6 +133,7 @@
     "translatedBadge": "Resumo PT-BR",
     "cachedBadge": "Cache",
     "keyPoints": "Pontos-chave",
+    "translateError": "Serviço de tradução indisponível no momento. Tente novamente em instantes.",
     "empty": "Nenhuma notícia disponível com os filtros atuais."
   },
   "playoffs": {
@@ -177,7 +188,8 @@
     "joinBtn": "Entrar",
     "noLeagues": "Você ainda não participa de nenhuma liga. Crie uma ou entre com o código de um amigo!",
     "inviteCode": "Código",
-    "player": "Jogador"
+    "player": "Jogador",
+    "pickError": "Não foi possível salvar seu palpite no servidor."
   },
   "auth": {
     "modalTitle": "Conta Gridiron Hub",
@@ -191,7 +203,9 @@
     "registerBtn": "Criar Conta",
     "syncPrefs": "Sincronizar Preferências",
     "synced": "Preferências salvas na sua conta!",
-    "logout": "Sair"
+    "logout": "Sair",
+    "errInvalidCredentials": "E-mail ou senha inválidos.",
+    "errEmailExists": "Este e-mail já está cadastrado."
   },
   "glossary": {
     "title": "Glossário da NFL",
@@ -235,7 +249,8 @@
     "customTag": "Curado",
     "saveBtn": "Salvar",
     "saved": "Salvo!",
-    "resetBtn": "Restaurar automático"
+    "resetBtn": "Restaurar automático",
+    "adminOnly": "Disponível apenas para administradores autenticados."
   },
   "common": {
     "loading": "Carregando dados da NFL...",

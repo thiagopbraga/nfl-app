@@ -84,7 +84,7 @@ export function GameCard({ game }: GameCardProps) {
               {game.away.team_abbr}
             </div>
             <div className="truncate text-xs text-slate-400">
-              {game.away.short_name} {game.away.record ? `(${game.away.record})` : ""}
+              {game.away.short_name} {!spoilerFree && game.away.record ? `(${game.away.record})` : ""}
             </div>
           </div>
         </div>
@@ -111,7 +111,7 @@ export function GameCard({ game }: GameCardProps) {
               {game.home.team_abbr}
             </div>
             <div className="truncate text-xs text-slate-400">
-              {game.home.record ? `(${game.home.record}) ` : ""}
+              {!spoilerFree && game.home.record ? `(${game.home.record}) ` : ""}
               {game.home.short_name}
             </div>
           </div>

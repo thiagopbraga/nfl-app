@@ -61,17 +61,59 @@ async def get_my_picks(
     )
 
 
+def _parse_utc(date_str: str) -> datetime | None:
+    if not date_str:
+        return None
+    try:
+        return datetime.fromisoformat(date_str.replace("Z", "+00:00")).astimezone(timezone.utc)
+    except ValueError:
+        return None
+
+
 @router.put("/picks", response_model=UserPicksResponse)
 async def save_my_picks(
     payload: SavePicksRequest,
     user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
+    client: ESPNClient = Depends(get_espn_client),
 ) -> UserPicksResponse:
     now = datetime.now(timezone.utc)
     saved: list[PickItem] = []
 
+    games_by_id: dict[str, object] = {}
+    season_weeks = {(item.season, item.week) for item in payload.picks}
+    for season_val, week_val in season_weeks:
+        sb = await client.get_scoreboard(
+            season=season_val,
+            week=week_val,
+            region="BR",
+            lang="pt-BR",
+        )
+        for g in sb.games:
+            games_by_id[g.id] = g
+
     for item in payload.picks:
+        game = games_by_id.get(item.game_id)
+        if game is None:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Game '{item.game_id}' not found in season {item.season} week {item.week}",
+            )
+        kickoff = _parse_utc(game.date_utc)
+        if game.status_state != "pre" or (kickoff is not None and kickoff <= now):
+            raise HTTPException(
+                status_code=400,
+                detail="Picks cannot be saved for games that have already started or finished",
+            )
+
         norm_pick = normalize_abbr(item.picked_team)
+        valid_teams = {game.home.team_abbr, game.away.team_abbr}
+        if norm_pick not in valid_teams:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Team '{norm_pick}' is not part of this matchup",
+            )
+
         existing = await db.scalar(
             select(UserPick).where(
                 UserPick.user_id == user.id,

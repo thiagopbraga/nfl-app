@@ -10,7 +10,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.cache import cache_store
 from app.core.config import get_settings
 from app.core.database import get_db
-from app.models.entities import BroadcastOverride
+from app.core.security import get_optional_user
+from app.models.entities import BroadcastOverride, User
 from app.schemas.nfl import (
     BroadcastOverrideItem,
     BroadcastOverrideRequest,
@@ -21,10 +22,19 @@ from app.services.broadcast_service import load_br_providers
 router = APIRouter(prefix="/broadcasts", tags=["Broadcast Curation"])
 
 
-def _check_admin_key(x_admin_key: str | None) -> None:
-    configured = get_settings().admin_api_key.strip()
-    if configured and x_admin_key != configured:
-        raise HTTPException(status_code=403, detail="Invalid or missing X-Admin-Key")
+def _require_admin_access(user: User | None, x_admin_key: str | None) -> None:
+    configured_key = get_settings().admin_api_key.strip()
+    if configured_key and x_admin_key == configured_key:
+        return
+    if user is not None and user.is_admin:
+        return
+    if user is None:
+        raise HTTPException(
+            status_code=401,
+            detail="Administrator authentication required",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    raise HTTPException(status_code=403, detail="Administrator privileges required")
 
 
 @router.get("/overrides", response_model=BroadcastOverridesResponse)
@@ -56,9 +66,10 @@ async def upsert_broadcast_override(
     game_id: str,
     payload: BroadcastOverrideRequest,
     x_admin_key: str | None = Header(default=None),
+    user: User | None = Depends(get_optional_user),
     db: AsyncSession = Depends(get_db),
 ) -> BroadcastOverrideItem:
-    _check_admin_key(x_admin_key)
+    _require_admin_access(user, x_admin_key)
 
     valid_ids = {p.id for p in load_br_providers()}
     cleaned_providers = [p for p in payload.providers if p in valid_ids]
@@ -95,9 +106,10 @@ async def upsert_broadcast_override(
 async def delete_broadcast_override(
     game_id: str,
     x_admin_key: str | None = Header(default=None),
+    user: User | None = Depends(get_optional_user),
     db: AsyncSession = Depends(get_db),
 ) -> dict[str, str]:
-    _check_admin_key(x_admin_key)
+    _require_admin_access(user, x_admin_key)
     existing = await db.get(BroadcastOverride, game_id)
     if existing is not None:
         await db.delete(existing)
