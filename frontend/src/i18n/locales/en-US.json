@@ -189,7 +189,11 @@
     "noLeagues": "You haven't joined any leagues yet. Create one or enter a friend's invite code!",
     "inviteCode": "Code",
     "player": "Player",
-    "pickError": "Unable to save your pick on the server."
+    "pickError": "Unable to save your pick on the server.",
+    "errInviteNotFound": "League invite code not found.",
+    "errNotMember": "You are not a member of this league.",
+    "errGameLocked": "Picks cannot be saved for games that have already started or finished.",
+    "errInvalidTeam": "Selected team is not part of this matchup."
   },
   "auth": {
     "modalTitle": "Gridiron Hub Account",

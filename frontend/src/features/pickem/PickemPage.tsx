@@ -85,6 +85,15 @@ export function PickemPage() {
     enabled: Boolean(token && effectiveLeagueId && tab === "leagues"),
   });
 
+  const formatPickemError = (err: unknown, fallbackKey: string) => {
+    const raw = err instanceof Error ? err.message : t(fallbackKey);
+    if (/league invite code not found/i.test(raw)) return t("pickem.errInviteNotFound");
+    if (/not a member of this league/i.test(raw)) return t("pickem.errNotMember");
+    if (/already started or finished/i.test(raw)) return t("pickem.errGameLocked");
+    if (/not part of this matchup/i.test(raw)) return t("pickem.errInvalidTeam");
+    return raw;
+  };
+
   const saveCloudMutation = useMutation({
     mutationFn: saveCloudPicks,
     onSuccess: () => {
@@ -92,7 +101,7 @@ export function PickemPage() {
       queryClient.invalidateQueries({ queryKey: ["pickem", "leaderboard"] });
     },
     onError: (err) => {
-      setPickError(err instanceof Error ? err.message : t("pickem.pickError"));
+      setPickError(formatPickemError(err, "pickem.pickError"));
     },
   });
 
@@ -104,7 +113,7 @@ export function PickemPage() {
       setSelectedLeagueId(created.id);
       queryClient.invalidateQueries({ queryKey: ["pickem", "leagues"] });
     },
-    onError: (err) => setLeagueError(err instanceof Error ? err.message : t("common.error")),
+    onError: (err) => setLeagueError(formatPickemError(err, "common.error")),
   });
 
   const joinLeagueMutation = useMutation({
@@ -116,7 +125,7 @@ export function PickemPage() {
       queryClient.invalidateQueries({ queryKey: ["pickem", "leagues"] });
       queryClient.invalidateQueries({ queryKey: ["pickem", "leaderboard"] });
     },
-    onError: (err) => setLeagueError(err instanceof Error ? err.message : t("common.error")),
+    onError: (err) => setLeagueError(formatPickemError(err, "common.error")),
   });
 
   const handleSelectPick = (gameId: string, season: number, gameWeek: number, teamAbbr: string) => {

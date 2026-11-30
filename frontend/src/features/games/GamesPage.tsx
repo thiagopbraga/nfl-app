@@ -72,7 +72,7 @@ export function GamesPage() {
   const activeWeek = week ?? data?.week ?? 1;
 
   return (
-    <div className="space-y-6">
+    <div className="min-w-0 space-y-6">
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
         <div>
           <h1 className="text-2xl font-extrabold text-white sm:text-3xl">{t("games.title")}</h1>
@@ -196,7 +196,7 @@ export function GamesPage() {
               <h2 className="border-b border-slate-800 pb-2 text-sm font-bold uppercase tracking-wider text-slate-300">
                 {group.label}
               </h2>
-              <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+              <div className="grid min-w-0 grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
                 {group.games.map((game) => (
                   <GameCard key={game.id} game={game} />
                 ))}

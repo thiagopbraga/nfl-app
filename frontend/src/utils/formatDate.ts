@@ -74,13 +74,86 @@ export function formatWeekLabel(label: string, lang: string): string {
   return label
     .replace(/^Preseason Week\s+/i, "Pré-temporada Semana ")
     .replace(/^Week\s+/i, "Semana ")
-    .replace(/^Wild Card$/i, "Wild Card (Repescagem)")
-    .replace(/^Divisional Round$/i, "Semifinais de Conferência")
-    .replace(/^Conference Championship$/i, "Finais de Conferência");
+    .replace(/^Wild Cards?$/i, "Wild Card (Repescagem)")
+    .replace(/^Divisional Rounds?$/i, "Semifinais de Conferência")
+    .replace(/^Conference Championships?$/i, "Finais de Conferência");
 }
 
 export function formatNflPct(pct: number): string {
   if (pct >= 1) return "1.000";
   if (pct <= 0) return ".000";
   return pct.toFixed(3).replace(/^0/, "");
+}
+
+export function formatStandingSummary(summary: string | null | undefined, lang: string): string {
+  if (!summary) return "";
+  if (!lang.toLowerCase().startsWith("pt")) return summary;
+
+  const toPtOrdinal = (numStr: string) => `${numStr}º`;
+  const tiedMatch = summary.match(/^Tied for\s+(\d+)(?:st|nd|rd|th)\s+in\s+(.+)$/i);
+  if (tiedMatch) {
+    return `Empatado em ${toPtOrdinal(tiedMatch[1])} na ${tiedMatch[2]}`;
+  }
+  const posMatch = summary.match(/^(\d+)(?:st|nd|rd|th)\s+in\s+(.+)$/i);
+  if (posMatch) {
+    return `${toPtOrdinal(posMatch[1])} na ${posMatch[2]}`;
+  }
+  return summary;
+}
+
+export function formatOrdinalRank(rank: string | null | undefined, lang: string): string {
+  if (!rank) return "";
+  if (!lang.toLowerCase().startsWith("pt")) return rank;
+  const tiedMatch = rank.match(/^T-(\d+)(?:st|nd|rd|th)$/i);
+  if (tiedMatch) return `E-${tiedMatch[1]}º`;
+  const ordMatch = rank.match(/^(\d+)(?:st|nd|rd|th)$/i);
+  if (ordMatch) return `${ordMatch[1]}º`;
+  return rank;
+}
+
+const STAT_LABELS_PT: Record<string, string> = {
+  completionPct: "% de Passes Completos",
+  completions: "Passes Completos",
+  interceptionPct: "% de Interceptações",
+  interceptions: "Interceptações",
+  longPassing: "Passe Mais Longo",
+  netPassingYards: "Jardas Aéreas Líquidas",
+  netPassingYardsPerGame: "Jardas Aéreas / Jogo",
+  passingAttempts: "Tentativas de Passe",
+  passingTouchdownPct: "% de Touchdowns Aéreos",
+  passingTouchdowns: "Touchdowns de Passe",
+  QBRating: "Passer Rating",
+  sacks: "Sacks Totais",
+  totalPointsPerGame: "Pontos / Jogo",
+  totalYardsPerGame: "Jardas Totais / Jogo",
+  yardsPerGame: "Jardas / Jogo",
+  rushingYardsPerGame: "Jardas Terrestres / Jogo",
+  thirdDownConvPct: "% Conversão 3ª Descida",
+  redzoneScoringPct: "% Pontuação na Red Zone",
+  turnovers: "Turnovers",
+  fumblesLost: "Fumbles Perdidos",
+  totalYards: "Jardas Totais",
+  netPassingYardsAllowed: "Jardas Aéreas Cedidas",
+  passingYards: "Jardas de Passe",
+  rushingYards: "Jardas Terrestres",
+  firstDowns: "Primeiras Descidas",
+  thirdDownEff: "Eficiência 3ª Descida",
+  fourthDownEff: "Eficiência 4ª Descida",
+  totalPenaltiesYards: "Faltas - Jardas",
+  possessionTime: "Tempo de Posse",
+  completionAttempts: "Completos / Tentados",
+  yardsPerPass: "Jardas por Passe",
+  yardsPerRushAttempt: "Jardas por Corrida",
+  rushingAttempts: "Tentativas de Corrida",
+  redZoneAttempts: "Red Zone (TD-Tent.)",
+  defensiveSacksYards: "Sacks - Jardas",
+};
+
+export function translateStatLabel(
+  key: string,
+  fallback: string,
+  lang: string
+): string {
+  if (!lang.toLowerCase().startsWith("pt")) return fallback;
+  return STAT_LABELS_PT[key] ?? fallback;
 }

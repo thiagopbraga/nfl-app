@@ -76,9 +76,9 @@ export function Layout({ children }: { children: ReactNode }) {
   );
 
   return (
-    <div className="min-h-screen bg-[#090d16] pb-20 text-slate-100 md:pb-8">
+    <div className="min-h-screen overflow-x-clip bg-[#090d16] pb-20 text-slate-100 md:pb-8">
       {/* Top Navbar */}
-      <header className="sticky top-0 z-40 border-b border-slate-800/90 bg-[#090d16]/90 backdrop-blur-md">
+      <header className="sticky top-0 z-40 border-b border-slate-800/90 bg-[#090d16]/95 backdrop-blur-md">
         <div
           className="h-1 w-full transition-colors duration-300"
           style={{
@@ -86,41 +86,19 @@ export function Layout({ children }: { children: ReactNode }) {
               "linear-gradient(90deg, var(--team-primary), var(--team-accent), var(--team-secondary))",
           }}
         />
-        <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-4 py-3">
-          {/* Brand + Desktop Nav */}
-          <div className="flex min-w-0 items-center gap-3">
-            <NavLink to="/" className="flex items-center gap-2 shrink-0">
-              <img src="/icons/icon.svg" alt="Gridiron Hub" className="h-8 w-8 rounded-lg" />
-              <div className="hidden 2xl:block">
-                <div className="text-sm font-extrabold tracking-tight text-white">
-                  {t("app.name")}
-                </div>
-                <div className="text-[10px] font-medium uppercase tracking-wider text-slate-400">
-                  {t("app.tagline")}
-                </div>
+        <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-4 py-2.5">
+          {/* Brand */}
+          <NavLink to="/" className="flex min-w-0 shrink-0 items-center gap-2.5">
+            <img src="/icons/icon.svg" alt="Gridiron Hub" className="h-8 w-8 shrink-0 rounded-lg" />
+            <div className="hidden sm:block">
+              <div className="text-sm font-extrabold tracking-tight text-white">
+                {t("app.name")}
               </div>
-            </NavLink>
-
-            <nav className="hidden min-w-0 items-center gap-0.5 lg:flex">
-              {navItems.map(({ to, label, icon: Icon }) => (
-                <NavLink
-                  key={to}
-                  to={to}
-                  end={to === "/"}
-                  className={({ isActive }) =>
-                    `inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl px-2 py-1.5 text-xs font-semibold transition xl:px-2.5 ${
-                      isActive
-                        ? "bg-[var(--team-surface-tint)] text-white ring-1 ring-[var(--team-accent)]/50"
-                        : "text-slate-400 hover:bg-slate-800/70 hover:text-white"
-                    }`
-                  }
-                >
-                  <Icon className="h-3.5 w-3.5 shrink-0" />
-                  {label}
-                </NavLink>
-              ))}
-            </nav>
-          </div>
+              <div className="text-[10px] font-medium uppercase tracking-wider text-slate-400">
+                {t("app.tagline")}
+              </div>
+            </div>
+          </NavLink>
 
           {/* Utility Controls */}
           <div className="flex shrink-0 items-center gap-1.5">
@@ -137,7 +115,7 @@ export function Layout({ children }: { children: ReactNode }) {
               }`}
             >
               {spoilerFree ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
-              <span className="hidden 2xl:inline">
+              <span className="hidden md:inline">
                 {spoilerFree ? t("header.spoilerActive") : t("header.spoilerFree")}
               </span>
             </button>
@@ -236,10 +214,33 @@ export function Layout({ children }: { children: ReactNode }) {
             </button>
           </div>
         </div>
+
+        {/* Dedicated Desktop Navigation Strip (prevents link clipping/overlap at all widths) */}
+        <div className="hidden border-t border-slate-800/70 lg:block">
+          <nav className="mx-auto flex max-w-7xl items-center gap-1 overflow-x-auto px-4 py-1.5">
+            {navItems.map(({ to, label, icon: Icon }) => (
+              <NavLink
+                key={to}
+                to={to}
+                end={to === "/"}
+                className={({ isActive }) =>
+                  `inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl px-2.5 py-1.5 text-xs font-semibold transition ${
+                    isActive
+                      ? "bg-[var(--team-surface-tint)] text-white ring-1 ring-[var(--team-accent)]/50"
+                      : "text-slate-400 hover:bg-slate-800/70 hover:text-white"
+                  }`
+                }
+              >
+                <Icon className="h-3.5 w-3.5 shrink-0" />
+                {label}
+              </NavLink>
+            ))}
+          </nav>
+        </div>
       </header>
 
       {/* Main Content */}
-      <main className="mx-auto max-w-7xl px-4 py-6">{children}</main>
+      <main className="mx-auto w-full max-w-7xl overflow-x-clip px-4 py-6">{children}</main>
 
       {/* Mobile "More" Drawer */}
       {mobileMoreOpen && (

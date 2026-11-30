@@ -1,12 +1,15 @@
 """Testes automatizados da API v1 e do serviço de transmissões."""
 
+import asyncio
 import copy
+from datetime import datetime, timezone
 import json
 from typing import Any
 
 from fastapi.testclient import TestClient
 import httpx
 import pytest
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
 from app.api.v1 import brazil as brazil_router
@@ -18,9 +21,9 @@ from app.api.v1 import standings as standings_router
 from app.api.v1 import teams as teams_router
 from app.core.cache import cache_store
 from app.core.config import Settings, get_settings
-from app.core.database import Base
+from app.core.database import AsyncSessionLocal, Base
 from app.main import app
-from app.models.entities import HistoricalGame, PushSubscription
+from app.models.entities import HistoricalGame, PushSubscription, User, UserPick
 from app.schemas.nfl import StandingsDivision, StandingsResponse, StandingsTeamEntry, TranslateNewsRequest
 from app.services.broadcast_service import resolve_broadcasts
 from app.services.espn_client import ESPNClient, load_teams_meta
@@ -275,6 +278,18 @@ def _mock_pre_espn_client() -> ESPNClient:
         return _mock_transport(request)
 
     return ESPNClient(transport=httpx.MockTransport(_pre_transport))
+
+
+def _mock_post_after_pick_espn_client() -> ESPNClient:
+    post_scoreboard = copy.deepcopy(MOCK_SCOREBOARD)
+    post_scoreboard["events"][0]["date"] = "2099-12-01T01:15Z"
+
+    def _post_transport(request: httpx.Request) -> httpx.Response:
+        if "scoreboard" in str(request.url):
+            return httpx.Response(200, text=json.dumps(post_scoreboard))
+        return _mock_transport(request)
+
+    return ESPNClient(transport=httpx.MockTransport(_post_transport))
 
 
 def test_health_endpoint() -> None:
@@ -646,7 +661,7 @@ def test_auth_and_social_pickem_leagues() -> None:
         assert p1.status_code == 200 and p2.status_code == 200
 
         # Após kickoff / jogo finalizado ("post"), novo palpite deve ser bloqueado com 400
-        app.dependency_overrides[pickem_router.get_espn_client] = _mock_espn_client
+        app.dependency_overrides[pickem_router.get_espn_client] = _mock_post_after_pick_espn_client
         cache_store.clear()
         late_pick = client.put(
             "/api/v1/pickem/picks",
@@ -946,3 +961,159 @@ def test_validation_error_redacts_password() -> None:
     assert res.status_code == 422
     assert "123" not in res.text
     assert any(err.get("input") == "[REDACTED]" for err in res.json()["detail"])
+
+
+@pytest.mark.asyncio
+async def test_news_filters_out_non_nfl_soccer_articles() -> None:
+    mixed_news = {
+        "articles": [
+            {
+                "id": "pl-soccer-1",
+                "headline": "Arsenal vs Manchester City na Premier League",
+                "description": "Duelo pelo título inglês no Disney+.",
+                "published": "2026-11-28T12:00:00Z",
+                "links": {"web": {"href": "https://www.espn.com.br/disneyplus/artigo/_/id/17566839"}},
+                "categories": [
+                    {"type": "league", "sportId": 600, "leagueId": 23, "description": "Premier League"},
+                    {"type": "team", "sportId": 600, "description": "Arsenal"},
+                    {"type": "league", "sportId": 28, "leagueId": 28, "description": "NFL"},
+                ],
+            },
+            {
+                "id": "nfl-real-1",
+                "headline": "Chiefs derrotam Broncos na prorrogação",
+                "description": "Vitória importante na AFC West.",
+                "published": "2026-11-28T13:00:00Z",
+                "links": {"web": {"href": "https://www.espn.com.br/nfl/artigo/_/id/999"}},
+                "categories": [{"type": "league", "sportId": 28, "leagueId": 28, "description": "NFL"}],
+            },
+        ]
+    }
+
+    def _news_transport(request: httpx.Request) -> httpx.Response:
+        if "news" in str(request.url) and "rss" not in str(request.url):
+            return httpx.Response(200, text=json.dumps(mixed_news))
+        return httpx.Response(200, text="<rss version='2.0'><channel></channel></rss>")
+
+    cache_store.clear()
+    client = ESPNClient(transport=httpx.MockTransport(_news_transport))
+    res = await client.get_news(lang="pt-BR", limit=20, include_en=False)
+    titles = [item.title for item in res.items]
+    assert "Chiefs derrotam Broncos na prorrogação" in titles
+    assert not any("Premier League" in title for title in titles)
+
+
+@pytest.mark.asyncio
+async def test_status_detail_normalizes_overtime_final() -> None:
+    ot_scoreboard = copy.deepcopy(MOCK_SCOREBOARD)
+    ot_scoreboard["events"][0]["competitions"][0]["status"] = {
+        "period": 5,
+        "displayClock": "0:00",
+        "type": {"state": "post", "shortDetail": "Final/TE"},
+    }
+
+    def _ot_transport(_request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, text=json.dumps(ot_scoreboard))
+
+    cache_store.clear()
+    client = ESPNClient(transport=httpx.MockTransport(_ot_transport))
+    sb_pt = await client.get_scoreboard(season=2026, season_type=2, week=12, region="BR", lang="pt-BR")
+    sb_en = await client.get_scoreboard(season=2026, season_type=2, week=12, region="US", lang="en-US")
+    assert sb_pt.games[0].status_detail == "FIM/TE"
+    assert sb_en.games[0].status_detail == "Final/OT"
+
+
+@pytest.mark.asyncio
+async def test_head_to_head_excludes_unplayed_future_games() -> None:
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    async with engine.begin() as conn:
+        await conn.run_sync(Base.metadata.create_all)
+    session_factory = async_sessionmaker(bind=engine, class_=AsyncSession, expire_on_commit=False)
+
+    async with session_factory() as db:
+        db.add_all(
+            [
+                HistoricalGame(
+                    game_id="2024_07_KC_SF",
+                    season=2024,
+                    game_type="REG",
+                    week=7,
+                    gameday="2024-10-20",
+                    away_team="KC",
+                    home_team="SF",
+                    away_score=28,
+                    home_score=18,
+                ),
+                HistoricalGame(
+                    game_id="2026_16_KC_SF",
+                    season=2026,
+                    game_type="REG",
+                    week=16,
+                    gameday="2026-12-27",
+                    away_team="KC",
+                    home_team="SF",
+                    away_score=None,
+                    home_score=None,
+                ),
+            ]
+        )
+        await db.commit()
+        h2h = await get_head_to_head(db, team_a="KC", team_b="SF", years=10)
+
+    await engine.dispose()
+    assert h2h is not None
+    assert h2h.total_games == 1
+    assert len(h2h.games) == 1
+    assert h2h.games[0].game_id == "2024_07_KC_SF"
+
+
+def test_pickem_purges_legacy_fraudulent_and_invalid_picks() -> None:
+    cache_store.clear()
+    app.dependency_overrides[pickem_router.get_espn_client] = _mock_espn_client
+
+    with TestClient(app) as client:
+        reg = client.post(
+            "/api/v1/auth/register",
+            json={
+                "email": "legacy.fraud@gridiron.local",
+                "display_name": "LegacyUser",
+                "password": "secret123",
+            },
+        )
+        if reg.status_code == 409:
+            reg = client.post(
+                "/api/v1/auth/login",
+                json={"email": "legacy.fraud@gridiron.local", "password": "secret123"},
+            )
+        token = reg.json()["access_token"]
+        uid = reg.json()["user"]["id"]
+        headers = {"Authorization": f"Bearer {token}"}
+        lg = client.post("/api/v1/pickem/leagues", headers=headers, json={"name": "Clean League"})
+        league_id = lg.json()["id"]
+
+    async def _seed_fraud_pick() -> None:
+        async with AsyncSessionLocal() as db:
+            db.add(
+                UserPick(
+                    user_id=uid,
+                    game_id="401772001",
+                    season=2026,
+                    week=12,
+                    picked_team="KC",
+                    updated_at=datetime(2026, 11, 29, 12, 0, tzinfo=timezone.utc),
+                )
+            )
+            await db.commit()
+
+    asyncio.run(_seed_fraud_pick())
+
+    with TestClient(app) as client:
+        lb = client.get(f"/api/v1/pickem/leagues/{league_id}/leaderboard?season=2026&week=12", headers=headers)
+        picks_res = client.get("/api/v1/pickem/picks?season=2026&week=12", headers=headers)
+    app.dependency_overrides.clear()
+
+    assert lb.status_code == 200
+    assert lb.json()["entries"][0]["correct"] == 0
+    assert lb.json()["entries"][0]["wrong"] == 0
+    assert picks_res.status_code == 200
+    assert picks_res.json()["picks"] == []

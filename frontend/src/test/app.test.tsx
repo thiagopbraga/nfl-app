@@ -8,7 +8,14 @@ import { SpoilerScore } from "../components/SpoilerScore";
 import i18n from "../i18n";
 import { usePreferencesStore } from "../store/usePreferencesStore";
 import { applyTeamTheme, getContrastTextColor } from "../theme/teamThemes";
-import { formatCalendarDate, formatNflPct, formatWeekLabel } from "../utils/formatDate";
+import {
+  formatCalendarDate,
+  formatNflPct,
+  formatOrdinalRank,
+  formatStandingSummary,
+  formatWeekLabel,
+  translateStatLabel,
+} from "../utils/formatDate";
 
 describe("Gridiron Hub Frontend Core", () => {
   beforeEach(async () => {
@@ -104,13 +111,19 @@ describe("Gridiron Hub Frontend Core", () => {
     expect(i18n.t("nav.playoffs")).toBe("Playoffs");
   });
 
-  it("formats NFL PCT, week labels, and calendar dates correctly", () => {
+  it("formats NFL PCT, week labels, standing summaries, stat labels, and calendar dates correctly", () => {
     expect(formatNflPct(0.727)).toBe(".727");
     expect(formatNflPct(1)).toBe("1.000");
     expect(formatNflPct(0)).toBe(".000");
     expect(formatWeekLabel("Week 12", "pt-BR")).toBe("Semana 12");
     expect(formatWeekLabel("Wild Card", "pt-BR")).toBe("Wild Card (Repescagem)");
+    expect(formatWeekLabel("Conference Championships", "pt-BR")).toBe("Finais de Conferência");
     expect(formatWeekLabel("Week 12", "en-US")).toBe("Week 12");
+    expect(formatStandingSummary("1st in AFC West", "pt-BR")).toBe("1º na AFC West");
+    expect(formatOrdinalRank("3rd", "pt-BR")).toBe("3º");
+    expect(translateStatLabel("netPassingYardsPerGame", "Net Passing Yards Per Game", "pt-BR")).toBe(
+      "Jardas Aéreas / Jogo"
+    );
     expect(formatCalendarDate("2026-02-08", "pt-BR")).toBe("08/02/2026");
   });
 

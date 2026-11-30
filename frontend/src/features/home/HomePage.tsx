@@ -51,7 +51,7 @@ export function HomePage() {
     : null;
 
   return (
-    <div className="space-y-8">
+    <div className="min-w-0 space-y-8">
       {/* My Team Hero Widget */}
       {favTeamMeta ? (
         <section
@@ -83,7 +83,7 @@ export function HomePage() {
               </div>
             </div>
 
-            <div className="w-full lg:max-w-md">
+            <div className="min-w-0 w-full lg:max-w-md">
               {favGame ? (
                 <div>
                   <div className="mb-2 text-xs font-bold uppercase tracking-wider text-slate-300">
@@ -155,7 +155,7 @@ export function HomePage() {
             ))}
           </div>
         ) : (
-          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+          <div className="grid min-w-0 grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
             {games.slice(0, 6).map((game) => (
               <GameCard key={game.id} game={game} />
             ))}

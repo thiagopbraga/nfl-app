@@ -189,7 +189,11 @@
     "noLeagues": "Você ainda não participa de nenhuma liga. Crie uma ou entre com o código de um amigo!",
     "inviteCode": "Código",
     "player": "Jogador",
-    "pickError": "Não foi possível salvar seu palpite no servidor."
+    "pickError": "Não foi possível salvar seu palpite no servidor.",
+    "errInviteNotFound": "Código de convite da liga não encontrado.",
+    "errNotMember": "Você não participa desta liga.",
+    "errGameLocked": "Palpites não podem ser salvos após o início ou término do jogo.",
+    "errInvalidTeam": "O time selecionado não pertence a este confronto."
   },
   "auth": {
     "modalTitle": "Conta Gridiron Hub",

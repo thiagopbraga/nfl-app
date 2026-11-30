@@ -14,7 +14,13 @@ import { useTranslation } from "react-i18next";
 import { Link, useParams } from "react-router-dom";
 import { fetchNews, fetchTeamDetail, getTeamIcsUrl } from "../../services/api";
 import { usePreferencesStore } from "../../store/usePreferencesStore";
-import { formatGameDateTime, formatRelativeDate } from "../../utils/formatDate";
+import {
+  formatGameDateTime,
+  formatOrdinalRank,
+  formatRelativeDate,
+  formatStandingSummary,
+  translateStatLabel,
+} from "../../utils/formatDate";
 
 type TabKey = "schedule" | "roster" | "injuries" | "stats" | "news";
 
@@ -137,7 +143,9 @@ export function TeamDetailPage() {
               </h1>
               <p className="mt-1 text-sm text-slate-300">
                 {team.stadium}
-                {!spoilerFree && standing_summary ? ` • ${standing_summary}` : ""}
+                {!spoilerFree && standing_summary
+                  ? ` • ${formatStandingSummary(standing_summary, i18n.language)}`
+                  : ""}
               </p>
             </div>
           </div>
@@ -398,14 +406,16 @@ export function TeamDetailPage() {
                   key={st.key}
                   className="rounded-2xl border border-slate-800 bg-slate-900/75 p-4"
                 >
-                  <div className="text-xs font-semibold text-slate-400">{st.label}</div>
+                  <div className="text-xs font-semibold text-slate-400">
+                    {translateStatLabel(st.key, st.label, i18n.language)}
+                  </div>
                   <div className="mt-1 flex items-baseline justify-between">
                     <span className="text-2xl font-extrabold text-white tabular-nums">
                       {st.value}
                     </span>
                     {st.rank && (
                       <span className="rounded-md bg-slate-800 px-2 py-0.5 text-xs font-bold text-[var(--team-accent)]">
-                        {st.rank}
+                        {formatOrdinalRank(st.rank, i18n.language)}
                       </span>
                     )}
                   </div>

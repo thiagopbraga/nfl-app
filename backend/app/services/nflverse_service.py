@@ -210,7 +210,11 @@ async def get_seasons_summary(
     for season_year in sorted(by_season.keys(), reverse=True):
         s_rows = by_season[season_year]
         sb_row = next((r for r in s_rows if r.game_type == "SB"), None)
-        playoff_games = [_to_game_item(r) for r in s_rows if r.game_type != "REG"]
+        playoff_games = [
+            _to_game_item(r)
+            for r in s_rows
+            if r.game_type != "REG" and r.home_score is not None and r.away_score is not None
+        ]
 
         standings_acc: dict[str, dict[str, int]] = {}
         for r in s_rows:
@@ -289,6 +293,8 @@ async def get_head_to_head(
         select(HistoricalGame)
         .where(
             HistoricalGame.season >= min_season,
+            HistoricalGame.home_score.is_not(None),
+            HistoricalGame.away_score.is_not(None),
             or_(
                 (HistoricalGame.home_team == abbr_a) & (HistoricalGame.away_team == abbr_b),
                 (HistoricalGame.home_team == abbr_b) & (HistoricalGame.away_team == abbr_a),
@@ -308,12 +314,12 @@ async def get_head_to_head(
     items: list[HistoricalGameItem] = []
 
     for r in rows:
+        if r.home_score is None or r.away_score is None:
+            continue
         item = _to_game_item(r)
         items.append(item)
         if r.game_type != "REG":
             playoff_count += 1
-        if r.home_score is None or r.away_score is None:
-            continue
         completed += 1
         a_pts = r.home_score if r.home_team == abbr_a else r.away_score
         b_pts = r.away_score if r.home_team == abbr_a else r.home_score

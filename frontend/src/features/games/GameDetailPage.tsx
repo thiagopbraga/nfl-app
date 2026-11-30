@@ -6,7 +6,7 @@ import { BroadcastBadges } from "../../components/BroadcastBadges";
 import { SpoilerScore } from "../../components/SpoilerScore";
 import { fetchGameDetail, getGameIcsUrl } from "../../services/api";
 import { usePreferencesStore } from "../../store/usePreferencesStore";
-import { formatGameDateTime } from "../../utils/formatDate";
+import { formatGameDateTime, translateStatLabel } from "../../utils/formatDate";
 
 export function GameDetailPage() {
   const { gameId } = useParams<{ gameId: string }>();
@@ -204,7 +204,9 @@ export function GameDetailPage() {
                     className="grid grid-cols-3 items-center rounded-xl bg-slate-950/60 px-3 py-2 text-sm tabular-nums"
                   >
                     <span className="font-bold text-white">{row.away_value}</span>
-                    <span className="text-center text-xs text-slate-400">{row.label}</span>
+                    <span className="text-center text-xs text-slate-400">
+                      {translateStatLabel(row.key, row.label, i18n.language)}
+                    </span>
                     <span className="text-right font-bold text-white">{row.home_value}</span>
                   </div>
                 ))}

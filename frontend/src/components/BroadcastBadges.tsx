@@ -37,15 +37,15 @@ export function BroadcastBadges({ broadcasts, detailed = false }: BroadcastBadge
   }
 
   return (
-    <div className="flex flex-wrap items-center gap-1.5">
+    <div className="flex min-w-0 max-w-full flex-wrap items-center gap-1.5">
       {broadcasts.map((item) => (
         <span
           key={item.id}
           title={item.note || item.name}
-          className="inline-flex items-center gap-1 rounded-md border border-slate-700/80 bg-slate-800/80 px-2 py-0.5 text-[11px] font-medium text-slate-200"
+          className="inline-flex max-w-full items-center gap-1 rounded-md border border-slate-700/80 bg-slate-800/80 px-2 py-0.5 text-[11px] font-medium text-slate-200"
         >
-          <Tv className="h-3 w-3 text-[var(--team-accent)]" />
-          {item.name}
+          <Tv className="h-3 w-3 shrink-0 text-[var(--team-accent)]" />
+          <span className="truncate">{item.name}</span>
         </span>
       ))}
     </div>

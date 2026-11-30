@@ -5,6 +5,7 @@ from functools import lru_cache
 import html
 import json
 from pathlib import Path
+import re
 from typing import Any
 from urllib.parse import quote_plus
 
@@ -90,6 +91,68 @@ def normalize_abbr(abbr: str | None) -> str:
 
 
 @lru_cache
+def _normalize_status_detail(status_state: str, raw_detail: str, lang: str) -> str:
+    detail = raw_detail.strip()
+    if status_state != "post":
+        return detail or "Scheduled"
+    is_pt = lang.lower().startswith("pt")
+    ot_match = re.search(r"/\s*(\d*)\s*(?:OT|TE)\b", detail, re.IGNORECASE)
+    if ot_match:
+        count = ot_match.group(1) or ""
+        return f"FIM/{count}TE" if is_pt else f"Final/{count}OT"
+    return "FIM" if is_pt else "Final"
+
+
+def _is_nfl_article(art: dict[str, Any], web_url: str) -> bool:
+    categories = art.get("categories") or []
+    nfl_team_ids = teams_by_id()
+    lower_url = web_url.lower()
+    is_nfl_url = "/nfl/" in lower_url or "/futebol-americano/" in lower_url
+
+    if any(seg in lower_url for seg in ("/futebol/", "/premier-league/", "/nba/", "/f1/")):
+        return False
+
+    if categories:
+        has_nfl_cat = False
+        has_non_nfl_sport = False
+        for cat in categories:
+            sport_id = cat.get("sportId")
+            league_id = cat.get("leagueId")
+            desc = str(cat.get("description") or "").strip().lower()
+            is_cat_nfl = (
+                sport_id in (28, "28", 20, "20")
+                or league_id in (28, "28")
+                or desc in ("nfl", "futebol americano")
+                or (
+                    cat.get("type") == "team"
+                    and sport_id in (None, 28, "28")
+                    and str(cat.get("teamId") or ((cat.get("team") or {}).get("id") or "")) in nfl_team_ids
+                )
+            )
+            if is_cat_nfl:
+                has_nfl_cat = True
+            elif sport_id not in (None, 28, "28", 20, "20"):
+                has_non_nfl_sport = True
+
+        if not has_nfl_cat:
+            return False
+        if has_non_nfl_sport and not is_nfl_url:
+            first_sport = categories[0].get("sportId")
+            text_blob = f"{art.get('headline') or ''} {art.get('description') or ''}".lower()
+            has_nfl_text = any(
+                kw in text_blob
+                for kw in ("nfl", "super bowl", "touchdown", "quarterback", "futebol americano")
+            ) or any(
+                t.short_name.lower() in text_blob or t.name.lower() in text_blob
+                for t in load_teams_meta()
+            )
+            if first_sport not in (28, "28", 20, "20") and not has_nfl_text:
+                return False
+        return True
+
+    return True
+
+
 def load_teams_meta() -> list[TeamMeta]:
     path = DATA_DIR / "teams_meta.json"
     with path.open("r", encoding="utf-8") as fh:
@@ -186,7 +249,8 @@ class ESPNClient:
         status_obj = comp.get("status") or event.get("status") or {}
         status_type = status_obj.get("type") or {}
         status_state = status_type.get("state", "pre")
-        status_detail = status_type.get("shortDetail") or status_type.get("description") or "Scheduled"
+        raw_detail = str(status_type.get("shortDetail") or status_type.get("description") or "Scheduled")
+        status_detail = _normalize_status_detail(status_state, raw_detail, lang)
 
         venue = comp.get("venue") or {}
         address = venue.get("address") or {}
@@ -570,7 +634,11 @@ class ESPNClient:
                         opponent_logo=opp_meta.logo_url if opp_meta else f"https://a.espncdn.com/i/teamlogos/nfl/500/{opp_abbr.lower()}.png",
                         is_home=me.get("homeAway") == "home",
                         status_state=state,
-                        status_detail=str(status_type.get("shortDetail") or status_type.get("description") or ""),
+                        status_detail=_normalize_status_detail(
+                            state,
+                            str(status_type.get("shortDetail") or status_type.get("description") or ""),
+                            lang="pt-BR",
+                        ),
                         team_score=me_int,
                         opponent_score=opp_int,
                         result=result_letter,
@@ -776,12 +844,14 @@ class ESPNClient:
         for idx, art in enumerate(raw.get("articles") or []):
             links = art.get("links") or {}
             web_url = ((links.get("web") or {}).get("href")) or ((links.get("mobile") or {}).get("href")) or "https://www.espn.com/nfl/"
+            if not _is_nfl_article(art, str(web_url)):
+                continue
             images = art.get("images") or []
             image_url = images[0].get("url") if images else None
 
             team_abbrs: list[str] = []
             for cat in art.get("categories") or []:
-                if cat.get("type") == "team":
+                if cat.get("type") == "team" and cat.get("sportId") in (None, 28, "28"):
                     tid = str(cat.get("teamId") or ((cat.get("team") or {}).get("id") or ""))
                     meta = teams_by_id().get(tid)
                     if meta and meta.abbr not in team_abbrs:
