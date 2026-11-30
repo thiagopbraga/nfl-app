@@ -1,8 +1,10 @@
 """Agregador concorrente de feeds RSS da NFL (Brasil PT-BR e EUA EN)."""
 
 import asyncio
+from datetime import datetime, timedelta, timezone
 from email.utils import parsedate_to_datetime
 import hashlib
+import html
 import re
 from typing import Any
 
@@ -37,11 +39,15 @@ RSS_FEEDS: list[dict[str, str]] = [
 HTML_TAG_RE = re.compile(r"<[^>]+>")
 
 
+BRT_TZ = timezone(timedelta(hours=-3))
+
+
 def _clean_html(text: str | None) -> str:
     if not text:
         return ""
-    cleaned = HTML_TAG_RE.sub(" ", text)
-    return re.sub(r"\s+", " ", cleaned).strip()
+    unescaped = html.unescape(text)
+    cleaned = HTML_TAG_RE.sub(" ", unescaped)
+    return re.sub(r"\s+", " ", html.unescape(cleaned)).strip()
 
 
 def _parse_published_iso(entry: Any) -> str:
@@ -49,8 +55,19 @@ def _parse_published_iso(entry: Any) -> str:
         raw = entry.get(key)
         if not raw:
             continue
+        raw_str = str(raw).strip()
         try:
-            return parsedate_to_datetime(raw).isoformat()
+            dt = parsedate_to_datetime(raw_str)
+            if dt.tzinfo is None:
+                dt = dt.replace(tzinfo=BRT_TZ)
+            return dt.astimezone(timezone.utc).isoformat()
+        except Exception:
+            pass
+        try:
+            dt = datetime.fromisoformat(raw_str.replace("Z", "+00:00"))
+            if dt.tzinfo is None:
+                dt = dt.replace(tzinfo=BRT_TZ)
+            return dt.astimezone(timezone.utc).isoformat()
         except Exception:
             pass
     return ""

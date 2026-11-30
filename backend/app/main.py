@@ -3,8 +3,11 @@
 from contextlib import asynccontextmanager
 
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
+from fastapi.encoders import jsonable_encoder
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 
 from app.api.v1.router import api_router
 from app.core.config import get_settings
@@ -50,3 +53,16 @@ app.add_middleware(
 )
 
 app.include_router(api_router, prefix="/api/v1")
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_exception_handler(_: Request, exc: RequestValidationError) -> JSONResponse:
+    """Sanitiza campos sensíveis (como password) antes de retornar erros 422."""
+    sanitized: list[dict] = []
+    for err in exc.errors():
+        cleaned = dict(err)
+        loc = cleaned.get("loc") or ()
+        if any(str(part).lower() == "password" for part in loc):
+            cleaned["input"] = "[REDACTED]"
+        sanitized.append(cleaned)
+    return JSONResponse(status_code=422, content={"detail": jsonable_encoder(sanitized)})

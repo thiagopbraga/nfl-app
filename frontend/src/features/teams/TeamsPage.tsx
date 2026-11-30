@@ -75,11 +75,11 @@ export function TeamsPage() {
           ))}
         </div>
       ) : (
-        <div className="grid gap-6 md:grid-cols-2">
+        <div className="grid min-w-0 gap-6 md:grid-cols-2">
           {filteredByDivision.map((group) => (
             <section
               key={group.title}
-              className="rounded-2xl border border-slate-800 bg-slate-900/75 p-4"
+              className="min-w-0 overflow-hidden rounded-2xl border border-slate-800 bg-slate-900/75 p-4"
             >
               <h2 className="mb-3 text-sm font-bold uppercase tracking-wider text-slate-300">
                 {group.title}
@@ -108,9 +108,9 @@ export function TeamsPage() {
                           className="h-10 w-10 shrink-0 object-contain"
                           loading="lazy"
                         />
-                        <div className="min-w-0">
+                        <div className="min-w-0 flex-1">
                           <div className="truncate text-sm font-bold text-white">{team.name}</div>
-                          <div className="text-xs text-slate-400">
+                          <div className="truncate text-xs text-slate-400">
                             {team.abbr} {team.record ? `• ${team.record}` : ""} • {team.stadium}
                           </div>
                         </div>

@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { Bell, CheckCircle2, Radio, X } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   fetchPushStatus,
@@ -40,6 +40,15 @@ export function NotificationsModal({ isOpen, onClose }: NotificationsModalProps)
     queryFn: fetchPushStatus,
     enabled: isOpen,
   });
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [isOpen, onClose]);
 
   if (!isOpen) return null;
 
@@ -141,6 +150,7 @@ export function NotificationsModal({ isOpen, onClose }: NotificationsModalProps)
           <button
             type="button"
             onClick={onClose}
+            aria-label={t("teamModal.close")}
             className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-800 hover:text-white"
           >
             <X className="h-4 w-4" />

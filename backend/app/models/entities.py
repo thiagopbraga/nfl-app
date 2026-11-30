@@ -76,6 +76,7 @@ class User(Base):
     region: Mapped[str] = mapped_column(String(4), nullable=False, default="BR")
     locale: Mapped[str] = mapped_column(String(16), nullable=False, default="pt-BR")
     spoiler_free: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    is_admin: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         default=lambda: datetime.now(timezone.utc),

@@ -9,10 +9,11 @@ export default defineConfig({
     tailwindcss(),
     VitePWA({
       registerType: "autoUpdate",
-      includeAssets: ["icons/icon.svg"],
+      includeAssets: ["icons/icon.svg", "icons/icon-192.png", "icons/icon-512.png"],
       manifest: {
-        name: "Gridiron Hub — NFL Pulse",
+        name: "Gridiron Hub — NFL App",
         short_name: "Gridiron Hub",
+        lang: "pt-BR",
         description:
           "Jogos da NFL, histórico, times, notícias bilíngues e onde assistir no Brasil e EUA.",
         theme_color: "#090d16",
@@ -21,10 +22,22 @@ export default defineConfig({
         start_url: "/",
         icons: [
           {
+            src: "/icons/icon-192.png",
+            sizes: "192x192",
+            type: "image/png",
+            purpose: "any",
+          },
+          {
+            src: "/icons/icon-512.png",
+            sizes: "512x512",
+            type: "image/png",
+            purpose: "any maskable",
+          },
+          {
             src: "/icons/icon.svg",
             sizes: "any",
             type: "image/svg+xml",
-            purpose: "any maskable",
+            purpose: "any",
           },
         ],
       },

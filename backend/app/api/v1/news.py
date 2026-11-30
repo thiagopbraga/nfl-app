@@ -1,12 +1,12 @@
 """Endpoints de notícias bilíngues da NFL e tradução EN -> PT-BR."""
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
 from app.schemas.nfl import NewsResponse, TranslateNewsRequest, TranslateNewsResponse
 from app.services.espn_client import ESPNClient
-from app.services.translator_service import translate_news_article
+from app.services.translator_service import TranslationUnavailableError, translate_news_article
 
 router = APIRouter(prefix="/news", tags=["News"])
 
@@ -31,4 +31,7 @@ async def translate_news(
     payload: TranslateNewsRequest,
     db: AsyncSession = Depends(get_db),
 ) -> TranslateNewsResponse:
-    return await translate_news_article(payload, db=db)
+    try:
+        return await translate_news_article(payload, db=db)
+    except TranslationUnavailableError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc

@@ -12,6 +12,10 @@ from app.models.entities import NewsTranslationCache
 from app.schemas.nfl import TranslateNewsRequest, TranslateNewsResponse
 
 
+class TranslationUnavailableError(RuntimeError):
+    """Lançada quando nenhum provedor de tradução está acessível no momento."""
+
+
 def _build_key_points(summary_pt: str, translated_title: str) -> list[str]:
     sentences = [
         s.strip()
@@ -80,6 +84,41 @@ async def _gtx_translate_text(
     return "".join(str(seg[0]) for seg in segments if isinstance(seg, list) and seg and seg[0]).strip()
 
 
+async def _mymemory_translate_text(text: str, client: httpx.AsyncClient) -> str:
+    cleaned = text.strip()
+    if not cleaned:
+        return ""
+    snippet = cleaned[:450]
+    res = await client.get(
+        "https://api.mymemory.translated.net/get",
+        params={"q": snippet, "langpair": "en|pt-BR"},
+    )
+    res.raise_for_status()
+    data = res.json()
+    if str(data.get("responseStatus")) != "200":
+        raise RuntimeError("MyMemory returned non-200 status")
+    translated = str((data.get("responseData") or {}).get("translatedText") or "").strip()
+    if not translated:
+        raise RuntimeError("MyMemory returned empty translation")
+    return translated
+
+
+async def _translate_with_mymemory(
+    req: TranslateNewsRequest,
+    transport: httpx.AsyncBaseTransport | None = None,
+) -> tuple[str, str, list[str], str]:
+    async with httpx.AsyncClient(timeout=8.0, transport=transport) as client:
+        translated_title = await _mymemory_translate_text(req.title, client)
+        summary_pt = (
+            await _mymemory_translate_text(req.description, client)
+            if req.description.strip()
+            else translated_title
+        )
+    summary_pt = summary_pt or translated_title
+    key_points = _build_key_points(summary_pt, translated_title)
+    return translated_title, summary_pt, key_points, "mymemory"
+
+
 async def _translate_with_gtx(
     req: TranslateNewsRequest,
     transport: httpx.AsyncBaseTransport | None = None,
@@ -136,25 +175,37 @@ async def translate_news_article(
 
     if provider == "fallback-original":
         try:
+            translated_title, summary_pt, key_points, provider = await _translate_with_mymemory(
+                req,
+                transport=transport,
+            )
+        except Exception:
+            provider = "fallback-original"
+
+    if provider == "fallback-original":
+        try:
             translated_title, summary_pt, key_points, provider = await _translate_with_gtx(
                 req,
                 transport=transport,
             )
         except Exception:
-            key_points = _build_key_points(summary_pt, translated_title)
             provider = "fallback-original"
 
-    if provider != "fallback-original":
-        row = NewsTranslationCache(
-            article_key=cache_key,
-            original_title=req.title,
-            translated_title=translated_title,
-            summary_pt=summary_pt,
-            key_points_json=json.dumps(key_points, ensure_ascii=False),
-            provider=provider,
+    if provider == "fallback-original":
+        raise TranslationUnavailableError(
+            "Translation service is temporarily unavailable. Please try again later."
         )
-        db.add(row)
-        await db.commit()
+
+    row = NewsTranslationCache(
+        article_key=cache_key,
+        original_title=req.title,
+        translated_title=translated_title,
+        summary_pt=summary_pt,
+        key_points_json=json.dumps(key_points, ensure_ascii=False),
+        provider=provider,
+    )
+    db.add(row)
+    await db.commit()
 
     return TranslateNewsResponse(
         article_id=req.article_id,

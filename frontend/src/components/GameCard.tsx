@@ -27,7 +27,7 @@ export function GameCard({ game }: GameCardProps) {
   return (
     <Link
       to={`/games/${game.id}`}
-      className={`group block rounded-2xl border p-4 transition duration-200 hover:-translate-y-0.5 ${
+      className={`group block min-w-0 max-w-full overflow-hidden rounded-2xl border p-4 transition duration-200 hover:-translate-y-0.5 ${
         isFavoriteMatchup
           ? "border-[var(--team-accent)] bg-[var(--team-surface-tint)] shadow-lg shadow-black/30"
           : "border-slate-800 bg-slate-900/75 hover:border-slate-600"
@@ -84,7 +84,7 @@ export function GameCard({ game }: GameCardProps) {
               {game.away.team_abbr}
             </div>
             <div className="truncate text-xs text-slate-400">
-              {game.away.short_name} {game.away.record ? `(${game.away.record})` : ""}
+              {game.away.short_name} {!spoilerFree && game.away.record ? `(${game.away.record})` : ""}
             </div>
           </div>
         </div>
@@ -111,7 +111,7 @@ export function GameCard({ game }: GameCardProps) {
               {game.home.team_abbr}
             </div>
             <div className="truncate text-xs text-slate-400">
-              {game.home.record ? `(${game.home.record}) ` : ""}
+              {!spoilerFree && game.home.record ? `(${game.home.record}) ` : ""}
               {game.home.short_name}
             </div>
           </div>
@@ -125,10 +125,10 @@ export function GameCard({ game }: GameCardProps) {
       </div>
 
       {/* Where to watch & venue */}
-      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-800/80 pt-2.5">
+      <div className="mt-3 flex min-w-0 flex-wrap items-center justify-between gap-2 border-t border-slate-800/80 pt-2.5">
         <BroadcastBadges broadcasts={game.broadcasts} />
         {game.venue && (
-          <span className="truncate text-[11px] text-slate-500">{game.venue}</span>
+          <span className="min-w-0 max-w-full truncate text-[11px] text-slate-500">{game.venue}</span>
         )}
       </div>
     </Link>

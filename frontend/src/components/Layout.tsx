@@ -76,9 +76,9 @@ export function Layout({ children }: { children: ReactNode }) {
   );
 
   return (
-    <div className="min-h-screen bg-[#090d16] pb-20 text-slate-100 md:pb-8">
+    <div className="min-h-screen overflow-x-clip bg-[#090d16] pb-20 text-slate-100 md:pb-8">
       {/* Top Navbar */}
-      <header className="sticky top-0 z-40 border-b border-slate-800/90 bg-[#090d16]/90 backdrop-blur-md">
+      <header className="sticky top-0 z-40 border-b border-slate-800/90 bg-[#090d16]/95 backdrop-blur-md">
         <div
           className="h-1 w-full transition-colors duration-300"
           style={{
@@ -86,57 +86,36 @@ export function Layout({ children }: { children: ReactNode }) {
               "linear-gradient(90deg, var(--team-primary), var(--team-accent), var(--team-secondary))",
           }}
         />
-        <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-4 py-3">
-          {/* Brand + Desktop Nav */}
-          <div className="flex items-center gap-4">
-            <NavLink to="/" className="flex items-center gap-2 shrink-0">
-              <img src="/icons/icon.svg" alt="Gridiron Hub" className="h-8 w-8 rounded-lg" />
-              <div className="hidden xl:block">
-                <div className="text-sm font-extrabold tracking-tight text-white">
-                  {t("app.name")}
-                </div>
-                <div className="text-[10px] font-medium uppercase tracking-wider text-slate-400">
-                  {t("app.tagline")}
-                </div>
+        <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-4 py-2.5">
+          {/* Brand */}
+          <NavLink to="/" className="flex min-w-0 shrink-0 items-center gap-2.5">
+            <img src="/icons/icon.svg" alt="Gridiron Hub" className="h-8 w-8 shrink-0 rounded-lg" />
+            <div className="hidden sm:block">
+              <div className="text-sm font-extrabold tracking-tight text-white">
+                {t("app.name")}
               </div>
-            </NavLink>
-
-            <nav className="hidden items-center gap-1 lg:flex">
-              {navItems.map(({ to, label, icon: Icon }) => (
-                <NavLink
-                  key={to}
-                  to={to}
-                  end={to === "/"}
-                  className={({ isActive }) =>
-                    `inline-flex items-center gap-1.5 rounded-xl px-2.5 py-2 text-xs font-semibold transition ${
-                      isActive
-                        ? "bg-[var(--team-surface-tint)] text-white ring-1 ring-[var(--team-accent)]/50"
-                        : "text-slate-400 hover:bg-slate-800/70 hover:text-white"
-                    }`
-                  }
-                >
-                  <Icon className="h-3.5 w-3.5" />
-                  {label}
-                </NavLink>
-              ))}
-            </nav>
-          </div>
+              <div className="text-[10px] font-medium uppercase tracking-wider text-slate-400">
+                {t("app.tagline")}
+              </div>
+            </div>
+          </NavLink>
 
           {/* Utility Controls */}
-          <div className="flex items-center gap-1.5 sm:gap-2">
+          <div className="flex shrink-0 items-center gap-1.5">
             {/* Spoiler-Free Toggle */}
             <button
               type="button"
               onClick={toggleSpoilerFree}
+              aria-label={spoilerFree ? t("header.spoilerActive") : t("header.spoilerFree")}
               title={spoilerFree ? t("header.spoilerActive") : t("header.spoilerFree")}
-              className={`inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-xs font-semibold transition ${
+              className={`inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-xs font-semibold whitespace-nowrap transition ${
                 spoilerFree
                   ? "border-amber-500/60 bg-amber-500/15 text-amber-300"
                   : "border-slate-700 bg-slate-900 text-slate-300 hover:border-slate-500"
               }`}
             >
               {spoilerFree ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
-              <span className="hidden sm:inline">
+              <span className="hidden md:inline">
                 {spoilerFree ? t("header.spoilerActive") : t("header.spoilerFree")}
               </span>
             </button>
@@ -145,6 +124,7 @@ export function Layout({ children }: { children: ReactNode }) {
             <button
               type="button"
               onClick={() => setNotifModalOpen(true)}
+              aria-label={t("notifications.title")}
               title={t("notifications.title")}
               className={`rounded-xl border p-1.5 transition ${
                 notifEnabled
@@ -165,6 +145,7 @@ export function Layout({ children }: { children: ReactNode }) {
                   key={code}
                   type="button"
                   onClick={() => setRegion(code)}
+                  aria-label={`${t("header.region")}: ${code}`}
                   className={`rounded-lg px-2 py-1 transition ${
                     region === code
                       ? "bg-slate-700 text-white"
@@ -180,6 +161,7 @@ export function Layout({ children }: { children: ReactNode }) {
             <button
               type="button"
               onClick={toggleLanguage}
+              aria-label={isPt ? "Mudar idioma para inglês" : "Switch language to Portuguese"}
               className="inline-flex items-center gap-1 rounded-xl border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-xs font-bold text-slate-200 transition hover:border-slate-500"
               title="PT-BR / EN-US"
             >
@@ -191,6 +173,7 @@ export function Layout({ children }: { children: ReactNode }) {
             <button
               type="button"
               onClick={() => setTeamModalOpen(true)}
+              aria-label={favTeamMeta ? `${t("header.myTeam")}: ${favTeamMeta.name}` : t("header.selectTeam")}
               className="inline-flex items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-xs font-semibold text-white transition hover:border-[var(--team-accent)]"
             >
               {favTeamMeta ? (
@@ -205,7 +188,7 @@ export function Layout({ children }: { children: ReactNode }) {
               ) : (
                 <>
                   <Star className="h-4 w-4 text-amber-400" />
-                  <span className="hidden sm:inline">{t("header.selectTeam")}</span>
+                  <span className="hidden xl:inline">{t("header.selectTeam")}</span>
                 </>
               )}
             </button>
@@ -214,6 +197,7 @@ export function Layout({ children }: { children: ReactNode }) {
             <button
               type="button"
               onClick={() => setAuthModalOpen(true)}
+              aria-label={authUser ? authUser.display_name : t("auth.loginBtn")}
               title={authUser ? authUser.display_name : t("auth.loginBtn")}
               className={`inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-xs font-semibold transition ${
                 authUser
@@ -230,10 +214,33 @@ export function Layout({ children }: { children: ReactNode }) {
             </button>
           </div>
         </div>
+
+        {/* Dedicated Desktop Navigation Strip (prevents link clipping/overlap at all widths) */}
+        <div className="hidden border-t border-slate-800/70 lg:block">
+          <nav className="mx-auto flex max-w-7xl items-center gap-1 overflow-x-auto px-4 py-1.5">
+            {navItems.map(({ to, label, icon: Icon }) => (
+              <NavLink
+                key={to}
+                to={to}
+                end={to === "/"}
+                className={({ isActive }) =>
+                  `inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl px-2.5 py-1.5 text-xs font-semibold transition ${
+                    isActive
+                      ? "bg-[var(--team-surface-tint)] text-white ring-1 ring-[var(--team-accent)]/50"
+                      : "text-slate-400 hover:bg-slate-800/70 hover:text-white"
+                  }`
+                }
+              >
+                <Icon className="h-3.5 w-3.5 shrink-0" />
+                {label}
+              </NavLink>
+            ))}
+          </nav>
+        </div>
       </header>
 
       {/* Main Content */}
-      <main className="mx-auto max-w-7xl px-4 py-6">{children}</main>
+      <main className="mx-auto w-full max-w-7xl overflow-x-clip px-4 py-6">{children}</main>
 
       {/* Mobile "More" Drawer */}
       {mobileMoreOpen && (

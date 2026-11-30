@@ -1,5 +1,6 @@
 """Endpoints históricos multi-temporada, Super Bowls e comparador Head-to-Head."""
 
+from datetime import datetime
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -17,13 +18,14 @@ router = APIRouter(prefix="/history", tags=["History"])
 
 @router.get("/seasons", response_model=HistorySeasonsResponse)
 async def history_seasons(
-    from_year: int = Query(default=2016, ge=1999, le=2030),
-    to_year: int = Query(default=2025, ge=1999, le=2030),
+    from_year: int = Query(default=2006, ge=1999, le=2030),
+    to_year: int | None = Query(default=None, ge=1999, le=2030),
     db: AsyncSession = Depends(get_db),
 ) -> HistorySeasonsResponse:
-    if from_year > to_year:
+    resolved_to = to_year or datetime.now().year
+    if from_year > resolved_to:
         raise HTTPException(status_code=400, detail="from_year must be <= to_year")
-    return await get_seasons_summary(db, from_year=from_year, to_year=to_year)
+    return await get_seasons_summary(db, from_year=from_year, to_year=resolved_to)
 
 
 @router.get("/superbowls", response_model=list[SuperBowlEntry])

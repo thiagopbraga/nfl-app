@@ -1,8 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, Flag, Globe2, RotateCcw, Save, Tv } from "lucide-react";
+import { Check, Flag, Globe2, Lock, RotateCcw, Save, Tv } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
+import { BroadcastBadges } from "../../components/BroadcastBadges";
 import { GameCard } from "../../components/GameCard";
 import {
   deleteBroadcastOverride,
@@ -11,13 +12,18 @@ import {
   fetchGames,
   saveBroadcastOverride,
 } from "../../services/api";
+import { useAuthStore } from "../../store/useAuthStore";
+import { formatGameDateTime } from "../../utils/formatDate";
 
 export function BrazilSpotlightPage() {
   const { t, i18n } = useTranslation();
   const queryClient = useQueryClient();
+  const authUser = useAuthStore((s) => s.user);
+  const isAdmin = Boolean(authUser?.is_admin);
 
   const [draftProviders, setDraftProviders] = useState<Record<string, string[]>>({});
   const [savedGameId, setSavedGameId] = useState<string | null>(null);
+  const [curationError, setCurationError] = useState<string | null>(null);
 
   const { data: spotlight, isLoading } = useQuery({
     queryKey: ["brazilSpotlight", i18n.language],
@@ -38,16 +44,21 @@ export function BrazilSpotlightPage() {
     mutationFn: ({ gameId, providers }: { gameId: string; providers: string[] }) =>
       saveBroadcastOverride(gameId, providers),
     onSuccess: (_, vars) => {
+      setCurationError(null);
       setSavedGameId(vars.gameId);
       setTimeout(() => setSavedGameId(null), 2000);
       queryClient.invalidateQueries({ queryKey: ["broadcastOverrides"] });
       queryClient.invalidateQueries({ queryKey: ["games"] });
+    },
+    onError: (err) => {
+      setCurationError(err instanceof Error ? err.message : t("common.error"));
     },
   });
 
   const deleteMutation = useMutation({
     mutationFn: deleteBroadcastOverride,
     onSuccess: (_, gameId) => {
+      setCurationError(null);
       setDraftProviders((prev) => {
         const next = { ...prev };
         delete next[gameId];
@@ -55,6 +66,9 @@ export function BrazilSpotlightPage() {
       });
       queryClient.invalidateQueries({ queryKey: ["broadcastOverrides"] });
       queryClient.invalidateQueries({ queryKey: ["games"] });
+    },
+    onError: (err) => {
+      setCurationError(err instanceof Error ? err.message : t("common.error"));
     },
   });
 
@@ -80,10 +94,10 @@ export function BrazilSpotlightPage() {
   };
 
   return (
-    <div className="space-y-8">
+    <div className="min-w-0 space-y-8 overflow-x-hidden">
       <div>
         <h1 className="flex items-center gap-2 text-2xl font-extrabold text-white sm:text-3xl">
-          <Flag className="h-7 w-7 text-emerald-400" />
+          <Flag className="h-7 w-7 shrink-0 text-emerald-400" />
           {t("brazil.title")}
         </h1>
         <p className="mt-1 text-sm text-slate-400">{t("brazil.subtitle")}</p>
@@ -95,24 +109,24 @@ export function BrazilSpotlightPage() {
         {isLoading ? (
           <div className="h-44 animate-pulse rounded-2xl bg-slate-900" />
         ) : (
-          <div className="grid gap-6">
+          <div className="grid min-w-0 gap-6">
             {(spotlight?.players ?? []).map((player) => (
               <div
                 key={player.id}
-                className="grid gap-6 rounded-3xl border border-emerald-500/30 bg-gradient-to-br from-emerald-950/30 via-slate-900 to-slate-900 p-6 lg:grid-cols-3"
+                className="grid min-w-0 gap-6 overflow-hidden rounded-3xl border border-emerald-500/30 bg-gradient-to-br from-emerald-950/30 via-slate-900 to-slate-900 p-5 sm:p-6 lg:grid-cols-3"
               >
-                <div className="space-y-3 lg:col-span-2">
-                  <div className="flex items-center gap-4">
+                <div className="min-w-0 space-y-3 lg:col-span-2">
+                  <div className="flex items-center gap-3 sm:gap-4">
                     <img
                       src={player.team_logo}
                       alt={player.team_name}
-                      className="h-14 w-14 object-contain"
+                      className="h-12 w-12 shrink-0 object-contain sm:h-14 sm:w-14"
                     />
-                    <div>
-                      <div className="text-xs font-bold uppercase tracking-wider text-emerald-300">
+                    <div className="min-w-0">
+                      <div className="break-words text-xs font-bold uppercase tracking-wider text-emerald-300">
                         #{player.jersey} • {player.position} • {player.birthplace}
                       </div>
-                      <h3 className="text-2xl font-black text-white">{player.name}</h3>
+                      <h3 className="text-xl font-black text-white sm:text-2xl">{player.name}</h3>
                       <Link
                         to={`/teams/${player.team_abbr}`}
                         className="text-xs font-semibold text-slate-300 hover:text-[var(--team-accent)] hover:underline"
@@ -124,15 +138,15 @@ export function BrazilSpotlightPage() {
                   <p className="text-sm leading-relaxed text-slate-300">{player.bio}</p>
                   <ul className="space-y-1 text-xs text-slate-300">
                     {player.milestones.map((m, idx) => (
-                      <li key={idx} className="flex items-center gap-2">
-                        <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
-                        {m}
+                      <li key={idx} className="flex items-start gap-2">
+                        <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-400" />
+                        <span>{m}</span>
                       </li>
                     ))}
                   </ul>
                 </div>
 
-                <div>
+                <div className="min-w-0">
                   <div className="mb-2 text-xs font-bold uppercase tracking-wider text-slate-400">
                     {t("brazil.playerNextGame")}
                   </div>
@@ -153,7 +167,7 @@ export function BrazilSpotlightPage() {
       {/* Section 2: International Series */}
       <section className="space-y-4">
         <h2 className="flex items-center gap-2 text-lg font-bold text-white">
-          <Globe2 className="h-5 w-5 text-sky-400" />
+          <Globe2 className="h-5 w-5 shrink-0 text-sky-400" />
           {t("brazil.intlTitle")}
         </h2>
         <div className="grid gap-4 md:grid-cols-2">
@@ -185,13 +199,27 @@ export function BrazilSpotlightPage() {
 
       {/* Section 3: Weekly BR Broadcast Curation */}
       <section className="space-y-4">
-        <div>
-          <h2 className="flex items-center gap-2 text-lg font-bold text-white">
-            <Tv className="h-5 w-5 text-[var(--team-accent)]" />
-            {t("brazil.curationTitle")}
-          </h2>
-          <p className="mt-1 text-xs text-slate-400">{t("brazil.curationSubtitle")}</p>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="flex items-center gap-2 text-lg font-bold text-white">
+              <Tv className="h-5 w-5 shrink-0 text-[var(--team-accent)]" />
+              {t("brazil.curationTitle")}
+            </h2>
+            <p className="mt-1 text-xs text-slate-400">{t("brazil.curationSubtitle")}</p>
+          </div>
+          {!isAdmin && (
+            <span className="inline-flex items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-900 px-3 py-1.5 text-xs font-semibold text-slate-300">
+              <Lock className="h-3.5 w-3.5 text-amber-400" />
+              {t("brazil.adminOnly")}
+            </span>
+          )}
         </div>
+
+        {curationError && (
+          <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 p-3 text-xs text-rose-200">
+            {curationError}
+          </div>
+        )}
 
         <div className="space-y-3">
           {(scoreboardData?.games ?? []).map((game) => {
@@ -204,9 +232,13 @@ export function BrazilSpotlightPage() {
                 key={game.id}
                 className="flex flex-col justify-between gap-4 rounded-2xl border border-slate-800 bg-slate-900/75 p-4 lg:flex-row lg:items-center"
               >
-                <div className="flex items-center gap-3">
+                <div className="flex flex-wrap items-center gap-3">
                   <span className="text-sm font-extrabold text-white">{game.short_name}</span>
-                  <span className="text-xs text-slate-400">{game.status_detail}</span>
+                  <span className="text-xs text-slate-400">
+                    {game.status_state === "pre"
+                      ? formatGameDateTime(game.date_utc, i18n.language)
+                      : game.status_detail}
+                  </span>
                   {hasOverride && (
                     <span className="rounded bg-emerald-500/15 px-2 py-0.5 text-[10px] font-bold text-emerald-300">
                       {t("brazil.customTag")}
@@ -214,53 +246,58 @@ export function BrazilSpotlightPage() {
                   )}
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2">
-                  {providersList.map((prov) => {
-                    const checked = selected.includes(prov.id);
-                    return (
-                      <label
-                        key={prov.id}
-                        className={`inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-xs font-semibold transition ${
-                          checked
-                            ? "border-[var(--team-accent)] bg-[var(--team-surface-tint)] text-white"
-                            : "border-slate-700 bg-slate-950 text-slate-400"
-                        }`}
-                      >
-                        <input
-                          type="checkbox"
-                          checked={checked}
-                          onChange={() => toggleProvider(game.id, defaultIds, prov.id)}
-                          className="accent-[var(--team-primary)]"
-                        />
-                        {prov.name}
-                      </label>
-                    );
-                  })}
+                {isAdmin ? (
+                  <div className="flex flex-wrap items-center gap-2">
+                    {providersList.map((prov) => {
+                      const checked = selected.includes(prov.id);
+                      return (
+                        <label
+                          key={prov.id}
+                          className={`inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-xs font-semibold transition ${
+                            checked
+                              ? "border-[var(--team-accent)] bg-[var(--team-surface-tint)] text-white"
+                              : "border-slate-700 bg-slate-950 text-slate-400"
+                          }`}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            onChange={() => toggleProvider(game.id, defaultIds, prov.id)}
+                            className="accent-[var(--team-primary)]"
+                          />
+                          {prov.name}
+                        </label>
+                      );
+                    })}
 
-                  <button
-                    type="button"
-                    onClick={() => saveMutation.mutate({ gameId: game.id, providers: selected })}
-                    className="inline-flex items-center gap-1 rounded-xl bg-[var(--team-primary)] px-3 py-1.5 text-xs font-bold text-[var(--team-contrast)] hover:opacity-90"
-                  >
-                    {savedGameId === game.id ? (
-                      <Check className="h-3.5 w-3.5" />
-                    ) : (
-                      <Save className="h-3.5 w-3.5" />
-                    )}
-                    {savedGameId === game.id ? t("brazil.saved") : t("brazil.saveBtn")}
-                  </button>
-
-                  {hasOverride && (
                     <button
                       type="button"
-                      onClick={() => deleteMutation.mutate(game.id)}
-                      title={t("brazil.resetBtn")}
-                      className="rounded-xl border border-slate-700 bg-slate-800 p-1.5 text-slate-300 hover:text-white"
+                      onClick={() => saveMutation.mutate({ gameId: game.id, providers: selected })}
+                      className="inline-flex items-center gap-1 rounded-xl bg-[var(--team-primary)] px-3 py-1.5 text-xs font-bold text-[var(--team-contrast)] hover:opacity-90"
                     >
-                      <RotateCcw className="h-3.5 w-3.5" />
+                      {savedGameId === game.id ? (
+                        <Check className="h-3.5 w-3.5" />
+                      ) : (
+                        <Save className="h-3.5 w-3.5" />
+                      )}
+                      {savedGameId === game.id ? t("brazil.saved") : t("brazil.saveBtn")}
                     </button>
-                  )}
-                </div>
+
+                    {hasOverride && (
+                      <button
+                        type="button"
+                        onClick={() => deleteMutation.mutate(game.id)}
+                        aria-label={t("brazil.resetBtn")}
+                        title={t("brazil.resetBtn")}
+                        className="rounded-xl border border-slate-700 bg-slate-800 p-1.5 text-slate-300 hover:text-white"
+                      >
+                        <RotateCcw className="h-3.5 w-3.5" />
+                      </button>
+                    )}
+                  </div>
+                ) : (
+                  <BroadcastBadges broadcasts={game.broadcasts} />
+                )}
               </div>
             );
           })}

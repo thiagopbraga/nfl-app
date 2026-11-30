@@ -418,6 +418,7 @@ export interface UserProfile {
   region: RegionCode;
   locale: string;
   spoiler_free: boolean;
+  is_admin?: boolean;
 }
 
 export interface AuthTokenResponse {

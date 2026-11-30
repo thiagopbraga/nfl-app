@@ -6,7 +6,7 @@ import { BroadcastBadges } from "../../components/BroadcastBadges";
 import { SpoilerScore } from "../../components/SpoilerScore";
 import { fetchGameDetail, getGameIcsUrl } from "../../services/api";
 import { usePreferencesStore } from "../../store/usePreferencesStore";
-import { formatGameDateTime } from "../../utils/formatDate";
+import { formatGameDateTime, translateStatLabel } from "../../utils/formatDate";
 
 export function GameDetailPage() {
   const { gameId } = useParams<{ gameId: string }>();
@@ -95,7 +95,7 @@ export function GameDetailPage() {
             />
             <div>
               <div className="text-xl font-extrabold text-white">{game.away.team_name}</div>
-              <div className="text-xs text-slate-400">{game.away.record}</div>
+              {!spoilerFree && <div className="text-xs text-slate-400">{game.away.record}</div>}
             </div>
           </div>
 
@@ -108,7 +108,9 @@ export function GameDetailPage() {
               homeScore={game.home.score}
             />
             <span className="rounded-full bg-slate-800 px-3 py-1 text-xs font-semibold text-slate-300">
-              {game.status_detail}
+              {game.status_state === "pre"
+                ? formatGameDateTime(game.date_utc, i18n.language)
+                : game.status_detail}
             </span>
           </div>
 
@@ -116,7 +118,7 @@ export function GameDetailPage() {
           <div className="flex items-center justify-end gap-4 text-right">
             <div>
               <div className="text-xl font-extrabold text-white">{game.home.team_name}</div>
-              <div className="text-xs text-slate-400">{game.home.record}</div>
+              {!spoilerFree && <div className="text-xs text-slate-400">{game.home.record}</div>}
             </div>
             <img
               src={game.home.logo_url}
@@ -202,7 +204,9 @@ export function GameDetailPage() {
                     className="grid grid-cols-3 items-center rounded-xl bg-slate-950/60 px-3 py-2 text-sm tabular-nums"
                   >
                     <span className="font-bold text-white">{row.away_value}</span>
-                    <span className="text-center text-xs text-slate-400">{row.label}</span>
+                    <span className="text-center text-xs text-slate-400">
+                      {translateStatLabel(row.key, row.label, i18n.language)}
+                    </span>
                     <span className="text-right font-bold text-white">{row.home_value}</span>
                   </div>
                 ))}

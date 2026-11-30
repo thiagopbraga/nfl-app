@@ -36,6 +36,13 @@ export function PickemPage() {
   const [inviteCodeInput, setInviteCodeInput] = useState("");
   const [selectedLeagueId, setSelectedLeagueId] = useState<number | null>(null);
   const [leagueError, setLeagueError] = useState<string | null>(null);
+  const [pickError, setPickError] = useState<string | null>(null);
+
+  useEffect(() => {
+    setSelectedLeagueId(null);
+    setLeagueError(null);
+    setPickError(null);
+  }, [user?.id]);
 
   const { data, isLoading } = useQuery({
     queryKey: ["games", "pickem", week, region, i18n.language],
@@ -68,7 +75,9 @@ export function PickemPage() {
   });
 
   const effectiveLeagueId =
-    selectedLeagueId ?? (leagues && leagues.length > 0 ? leagues[0].id : null);
+    (selectedLeagueId && leagues?.some((l) => l.id === selectedLeagueId)
+      ? selectedLeagueId
+      : null) ?? (leagues && leagues.length > 0 ? leagues[0].id : null);
 
   const { data: leaderboard, isLoading: lbLoading } = useQuery({
     queryKey: ["pickem", "leaderboard", effectiveLeagueId, activeSeason, activeWeek],
@@ -76,10 +85,23 @@ export function PickemPage() {
     enabled: Boolean(token && effectiveLeagueId && tab === "leagues"),
   });
 
+  const formatPickemError = (err: unknown, fallbackKey: string) => {
+    const raw = err instanceof Error ? err.message : t(fallbackKey);
+    if (/league invite code not found/i.test(raw)) return t("pickem.errInviteNotFound");
+    if (/not a member of this league/i.test(raw)) return t("pickem.errNotMember");
+    if (/already started or finished/i.test(raw)) return t("pickem.errGameLocked");
+    if (/not part of this matchup/i.test(raw)) return t("pickem.errInvalidTeam");
+    return raw;
+  };
+
   const saveCloudMutation = useMutation({
     mutationFn: saveCloudPicks,
     onSuccess: () => {
+      setPickError(null);
       queryClient.invalidateQueries({ queryKey: ["pickem", "leaderboard"] });
+    },
+    onError: (err) => {
+      setPickError(formatPickemError(err, "pickem.pickError"));
     },
   });
 
@@ -91,7 +113,7 @@ export function PickemPage() {
       setSelectedLeagueId(created.id);
       queryClient.invalidateQueries({ queryKey: ["pickem", "leagues"] });
     },
-    onError: (err) => setLeagueError(err instanceof Error ? err.message : t("common.error")),
+    onError: (err) => setLeagueError(formatPickemError(err, "common.error")),
   });
 
   const joinLeagueMutation = useMutation({
@@ -101,8 +123,9 @@ export function PickemPage() {
       setLeagueError(null);
       setSelectedLeagueId(joined.id);
       queryClient.invalidateQueries({ queryKey: ["pickem", "leagues"] });
+      queryClient.invalidateQueries({ queryKey: ["pickem", "leaderboard"] });
     },
-    onError: (err) => setLeagueError(err instanceof Error ? err.message : t("common.error")),
+    onError: (err) => setLeagueError(formatPickemError(err, "common.error")),
   });
 
   const handleSelectPick = (gameId: string, season: number, gameWeek: number, teamAbbr: string) => {
@@ -278,6 +301,12 @@ export function PickemPage() {
               {copied ? t("pickem.copied") : t("pickem.copySummary")}
             </button>
           </div>
+
+          {pickError && (
+            <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 p-3 text-xs text-rose-200">
+              {pickError}
+            </div>
+          )}
 
           {isLoading ? (
             <div className="grid gap-4 md:grid-cols-2">

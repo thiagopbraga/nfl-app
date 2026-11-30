@@ -64,6 +64,12 @@ function NewsArticleCard({ item }: { item: NewsItem }) {
             {translation ? translation.summary_pt : item.description}
           </p>
 
+          {mutation.isError && (
+            <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 p-3 text-xs text-rose-200">
+              {t("news.translateError")}
+            </div>
+          )}
+
           {translation && (
             <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3 text-xs">
               <div className="mb-1.5 flex items-center justify-between gap-2 font-bold text-emerald-300">

@@ -6,6 +6,7 @@ import { Link } from "react-router-dom";
 import { fetchPlayoffPicture, fetchStandings } from "../../services/api";
 import { usePreferencesStore } from "../../store/usePreferencesStore";
 import type { ConferencePlayoffPicture } from "../../types/nfl";
+import { formatNflPct } from "../../utils/formatDate";
 
 function ConferenceBracket({
   picture,
@@ -118,6 +119,7 @@ function ConferenceBracket({
                 </span>
                 <span className="tabular-nums text-slate-400">
                   {entry.wins}-{entry.losses}
+                  {entry.ties ? `-${entry.ties}` : ""}
                 </span>
               </Link>
             ))}
@@ -237,7 +239,7 @@ export function PlayoffsPage() {
                       <td className="px-2 py-2.5 text-center font-semibold text-white">{tm.wins}</td>
                       <td className="px-2 py-2.5 text-center text-slate-300">{tm.losses}</td>
                       <td className="px-2 py-2.5 text-center text-slate-400">{tm.ties}</td>
-                      <td className="px-2 py-2.5 text-center text-slate-300">{tm.win_pct.toFixed(3)}</td>
+                      <td className="px-2 py-2.5 text-center text-slate-300">{formatNflPct(tm.win_pct)}</td>
                       <td className="px-2 py-2.5 text-center text-slate-300">{tm.points_for}</td>
                       <td className="px-2 py-2.5 text-center text-slate-300">{tm.points_against}</td>
                       <td className="pl-2 py-2.5 text-center font-semibold text-slate-200">

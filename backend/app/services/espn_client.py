@@ -1,8 +1,11 @@
 """Cliente assíncrono para os endpoints públicos da ESPN NFL com cache TTL e fallback."""
 
+from datetime import datetime, timezone
 from functools import lru_cache
+import html
 import json
 from pathlib import Path
+import re
 from typing import Any
 from urllib.parse import quote_plus
 
@@ -46,6 +49,26 @@ ABBR_ALIASES: dict[str, str] = {
     "LA": "LAR",
 }
 
+DEFENSE_POSITIONS = {
+    "DE", "DT", "NT", "DL", "LB", "ILB", "OLB", "MLB", "CB", "S", "FS", "SS", "DB", "EDGE",
+}
+SPECIAL_TEAMS_POSITIONS = {"K", "PK", "P", "LS", "KR", "PR"}
+VENUE_ALIASES: dict[str, str] = {
+    "Reliant Stadium": "NRG Stadium",
+}
+
+
+def _normalize_utc_iso(raw: str | None) -> str:
+    if not raw:
+        return ""
+    try:
+        dt = datetime.fromisoformat(str(raw).replace("Z", "+00:00"))
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=timezone.utc)
+        return dt.astimezone(timezone.utc).isoformat()
+    except ValueError:
+        return str(raw)
+
 STAT_LABEL_MAP: dict[str, tuple[str, str]] = {
     "totalYards": ("Jardas Totais", "Total Yards"),
     "netPassingYards": ("Jardas Aéreas", "Passing Yards"),
@@ -68,6 +91,68 @@ def normalize_abbr(abbr: str | None) -> str:
 
 
 @lru_cache
+def _normalize_status_detail(status_state: str, raw_detail: str, lang: str) -> str:
+    detail = raw_detail.strip()
+    if status_state != "post":
+        return detail or "Scheduled"
+    is_pt = lang.lower().startswith("pt")
+    ot_match = re.search(r"/\s*(\d*)\s*(?:OT|TE)\b", detail, re.IGNORECASE)
+    if ot_match:
+        count = ot_match.group(1) or ""
+        return f"FIM/{count}TE" if is_pt else f"Final/{count}OT"
+    return "FIM" if is_pt else "Final"
+
+
+def _is_nfl_article(art: dict[str, Any], web_url: str) -> bool:
+    categories = art.get("categories") or []
+    nfl_team_ids = teams_by_id()
+    lower_url = web_url.lower()
+    is_nfl_url = "/nfl/" in lower_url or "/futebol-americano/" in lower_url
+
+    if any(seg in lower_url for seg in ("/futebol/", "/premier-league/", "/nba/", "/f1/")):
+        return False
+
+    if categories:
+        has_nfl_cat = False
+        has_non_nfl_sport = False
+        for cat in categories:
+            sport_id = cat.get("sportId")
+            league_id = cat.get("leagueId")
+            desc = str(cat.get("description") or "").strip().lower()
+            is_cat_nfl = (
+                sport_id in (28, "28", 20, "20")
+                or league_id in (28, "28")
+                or desc in ("nfl", "futebol americano")
+                or (
+                    cat.get("type") == "team"
+                    and sport_id in (None, 28, "28")
+                    and str(cat.get("teamId") or ((cat.get("team") or {}).get("id") or "")) in nfl_team_ids
+                )
+            )
+            if is_cat_nfl:
+                has_nfl_cat = True
+            elif sport_id not in (None, 28, "28", 20, "20"):
+                has_non_nfl_sport = True
+
+        if not has_nfl_cat:
+            return False
+        if has_non_nfl_sport and not is_nfl_url:
+            first_sport = categories[0].get("sportId")
+            text_blob = f"{art.get('headline') or ''} {art.get('description') or ''}".lower()
+            has_nfl_text = any(
+                kw in text_blob
+                for kw in ("nfl", "super bowl", "touchdown", "quarterback", "futebol americano")
+            ) or any(
+                t.short_name.lower() in text_blob or t.name.lower() in text_blob
+                for t in load_teams_meta()
+            )
+            if first_sport not in (28, "28", 20, "20") and not has_nfl_text:
+                return False
+        return True
+
+    return True
+
+
 def load_teams_meta() -> list[TeamMeta]:
     path = DATA_DIR / "teams_meta.json"
     with path.open("r", encoding="utf-8") as fh:
@@ -164,10 +249,13 @@ class ESPNClient:
         status_obj = comp.get("status") or event.get("status") or {}
         status_type = status_obj.get("type") or {}
         status_state = status_type.get("state", "pre")
-        status_detail = status_type.get("shortDetail") or status_type.get("description") or "Scheduled"
+        raw_detail = str(status_type.get("shortDetail") or status_type.get("description") or "Scheduled")
+        status_detail = _normalize_status_detail(status_state, raw_detail, lang)
 
         venue = comp.get("venue") or {}
         address = venue.get("address") or {}
+        raw_venue_name = venue.get("fullName")
+        venue_name = VENUE_ALIASES.get(raw_venue_name, raw_venue_name) if raw_venue_name else None
 
         season_info = event.get("season") or {}
         week_info = event.get("week") or {}
@@ -184,7 +272,7 @@ class ESPNClient:
             status_detail=status_detail,
             period=status_obj.get("period"),
             clock=status_obj.get("displayClock"),
-            venue=venue.get("fullName"),
+            venue=venue_name,
             city=address.get("city"),
             home=self._build_competitor(home_raw),
             away=self._build_competitor(away_raw),
@@ -201,13 +289,14 @@ class ESPNClient:
                         WeekOption(week=int(e["value"]), label=str(e.get("label") or f"Week {e['value']}"))
                         for e in entries
                         if str(e.get("value", "")).isdigit()
+                        and not (season_type == 3 and "pro bowl" in str(e.get("label") or "").lower())
                     ]
                     if weeks:
                         return weeks
         if season_type == 1:
             return [WeekOption(week=i, label=f"Preseason Week {i}") for i in range(1, 5)]
         if season_type == 3:
-            labels = {1: "Wild Card", 2: "Divisional", 3: "Conference", 4: "Pro Bowl", 5: "Super Bowl"}
+            labels = {1: "Wild Card", 2: "Divisional", 3: "Conference", 5: "Super Bowl"}
             return [WeekOption(week=i, label=labels[i]) for i in (1, 2, 3, 5)]
         return [WeekOption(week=i, label=f"Week {i}") for i in range(1, 19)]
 
@@ -545,7 +634,11 @@ class ESPNClient:
                         opponent_logo=opp_meta.logo_url if opp_meta else f"https://a.espncdn.com/i/teamlogos/nfl/500/{opp_abbr.lower()}.png",
                         is_home=me.get("homeAway") == "home",
                         status_state=state,
-                        status_detail=str(status_type.get("shortDetail") or status_type.get("description") or ""),
+                        status_detail=_normalize_status_detail(
+                            state,
+                            str(status_type.get("shortDetail") or status_type.get("description") or ""),
+                            lang="pt-BR",
+                        ),
                         team_score=me_int,
                         opponent_score=opp_int,
                         result=result_letter,
@@ -558,13 +651,14 @@ class ESPNClient:
             roster_raw = await self._get_json(f"{SITE_API_BASE}/teams/{meta.espn_id}/roster")
             seen_player_ids: set[str] = set()
             for group in roster_raw.get("athletes") or []:
-                raw_unit = str(group.get("position") or "offense").lower()
-                if "def" in raw_unit:
-                    unit = "defense"
-                elif "spec" in raw_unit:
-                    unit = "special_teams"
-                else:
-                    unit = "offense"
+                raw_unit = str(group.get("position") or "").lower()
+                group_unit: str | None = None
+                if raw_unit == "defense":
+                    group_unit = "defense"
+                elif raw_unit in ("specialteam", "specialteams", "special_teams"):
+                    group_unit = "special_teams"
+                elif raw_unit == "offense":
+                    group_unit = "offense"
 
                 athletes_list = group.get("items") if isinstance(group, dict) and "items" in group else [group]
                 for ath in athletes_list or []:
@@ -573,6 +667,15 @@ class ESPNClient:
                         continue
                     seen_player_ids.add(pid)
                     pos = ((ath.get("position") or {}).get("abbreviation")) or "-"
+                    pos_upper = str(pos).upper()
+                    if group_unit is not None:
+                        unit = group_unit
+                    elif pos_upper in DEFENSE_POSITIONS:
+                        unit = "defense"
+                    elif pos_upper in SPECIAL_TEAMS_POSITIONS:
+                        unit = "special_teams"
+                    else:
+                        unit = "offense"
                     exp_raw = (ath.get("experience") or {}).get("years")
                     status_name = ((ath.get("status") or {}).get("name"))
                     headshot = ((ath.get("headshot") or {}).get("href"))
@@ -741,12 +844,14 @@ class ESPNClient:
         for idx, art in enumerate(raw.get("articles") or []):
             links = art.get("links") or {}
             web_url = ((links.get("web") or {}).get("href")) or ((links.get("mobile") or {}).get("href")) or "https://www.espn.com/nfl/"
+            if not _is_nfl_article(art, str(web_url)):
+                continue
             images = art.get("images") or []
             image_url = images[0].get("url") if images else None
 
             team_abbrs: list[str] = []
             for cat in art.get("categories") or []:
-                if cat.get("type") == "team":
+                if cat.get("type") == "team" and cat.get("sportId") in (None, 28, "28"):
                     tid = str(cat.get("teamId") or ((cat.get("team") or {}).get("id") or ""))
                     meta = teams_by_id().get(tid)
                     if meta and meta.abbr not in team_abbrs:
@@ -756,11 +861,11 @@ class ESPNClient:
             items.append(
                 NewsItem(
                     id=raw_id,
-                    title=str(art.get("headline") or ""),
-                    description=str(art.get("description") or ""),
+                    title=html.unescape(str(art.get("headline") or "")),
+                    description=html.unescape(str(art.get("description") or "")),
                     url=str(web_url),
                     image_url=image_url,
-                    published_at=str(art.get("published") or ""),
+                    published_at=_normalize_utc_iso(art.get("published")),
                     source="ESPN Brasil" if language == "pt" else "ESPN",
                     language=language,
                     team_abbrs=team_abbrs,
@@ -834,6 +939,20 @@ class ESPNClient:
             pass
 
         collected.sort(key=lambda x: x.published_at, reverse=True)
-        response = NewsResponse(items=collected[:limit])
+        if is_pt and include_en:
+            pt_items = [item for item in collected if item.language == "pt"]
+            en_items = [item for item in collected if item.language != "pt"]
+            if pt_items and en_items:
+                pt_quota = min(len(pt_items), max(limit // 2, limit - len(en_items)))
+                en_quota = min(len(en_items), limit - pt_quota)
+                balanced = pt_items[:pt_quota] + en_items[:en_quota]
+                balanced.sort(key=lambda x: x.published_at, reverse=True)
+                final_items = balanced
+            else:
+                final_items = collected[:limit]
+        else:
+            final_items = collected[:limit]
+
+        response = NewsResponse(items=final_items)
         cache_store.set("news", cache_key, response)
         return response

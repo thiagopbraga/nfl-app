@@ -35,12 +35,40 @@ def _generate_invite_code() -> str:
     return "".join(secrets.choice(INVITE_ALPHABET) for _ in range(6))
 
 
+def _parse_utc(date_str: str) -> datetime | None:
+    if not date_str:
+        return None
+    try:
+        return datetime.fromisoformat(date_str.replace("Z", "+00:00")).astimezone(timezone.utc)
+    except ValueError:
+        return None
+
+
+def _pick_is_valid_for_game(
+    pick: UserPick,
+    kickoff: datetime | None,
+    valid_teams: set[str],
+) -> bool:
+    if pick.picked_team not in valid_teams:
+        return False
+    updated_at = pick.updated_at
+    updated_utc = (
+        updated_at.replace(tzinfo=timezone.utc)
+        if updated_at.tzinfo is None
+        else updated_at.astimezone(timezone.utc)
+    )
+    if kickoff is not None and updated_utc >= kickoff:
+        return False
+    return True
+
+
 @router.get("/picks", response_model=UserPicksResponse)
 async def get_my_picks(
     season: int | None = Query(default=None),
     week: int | None = Query(default=None),
     user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
+    client: ESPNClient = Depends(get_espn_client),
 ) -> UserPicksResponse:
     stmt = select(UserPick).where(UserPick.user_id == user.id)
     if season is not None:
@@ -48,6 +76,30 @@ async def get_my_picks(
     if week is not None:
         stmt = stmt.where(UserPick.week == week)
     rows = (await db.execute(stmt)).scalars().all()
+
+    if season is not None and week is not None and rows:
+        sb = await client.get_scoreboard(season=season, week=week, region="BR", lang="pt-BR")
+        kickoff_by_game: dict[str, datetime | None] = {}
+        valid_teams_by_game: dict[str, set[str]] = {}
+        for g in sb.games:
+            kickoff_by_game[g.id] = _parse_utc(g.date_utc)
+            valid_teams_by_game[g.id] = {g.home.team_abbr, g.away.team_abbr}
+
+        valid_rows: list[UserPick] = []
+        purged = False
+        for r in rows:
+            valid_teams = valid_teams_by_game.get(r.game_id)
+            if valid_teams is not None and not _pick_is_valid_for_game(
+                r, kickoff_by_game.get(r.game_id), valid_teams
+            ):
+                await db.delete(r)
+                purged = True
+                continue
+            valid_rows.append(r)
+        if purged:
+            await db.commit()
+        rows = valid_rows
+
     return UserPicksResponse(
         picks=[
             PickItem(
@@ -66,12 +118,45 @@ async def save_my_picks(
     payload: SavePicksRequest,
     user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
+    client: ESPNClient = Depends(get_espn_client),
 ) -> UserPicksResponse:
     now = datetime.now(timezone.utc)
     saved: list[PickItem] = []
 
+    games_by_id: dict[str, object] = {}
+    season_weeks = {(item.season, item.week) for item in payload.picks}
+    for season_val, week_val in season_weeks:
+        sb = await client.get_scoreboard(
+            season=season_val,
+            week=week_val,
+            region="BR",
+            lang="pt-BR",
+        )
+        for g in sb.games:
+            games_by_id[g.id] = g
+
     for item in payload.picks:
+        game = games_by_id.get(item.game_id)
+        if game is None:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Game '{item.game_id}' not found in season {item.season} week {item.week}",
+            )
+        kickoff = _parse_utc(game.date_utc)
+        if game.status_state != "pre" or (kickoff is not None and kickoff <= now):
+            raise HTTPException(
+                status_code=400,
+                detail="Picks cannot be saved for games that have already started or finished",
+            )
+
         norm_pick = normalize_abbr(item.picked_team)
+        valid_teams = {game.home.team_abbr, game.away.team_abbr}
+        if norm_pick not in valid_teams:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Team '{norm_pick}' is not part of this matchup",
+            )
+
         existing = await db.scalar(
             select(UserPick).where(
                 UserPick.user_id == user.id,
@@ -197,7 +282,11 @@ async def league_leaderboard(
     scoreboard = await client.get_scoreboard(season=season, week=week, region="BR", lang="pt-BR")
     winners_by_game: dict[str, str | None] = {}
     finished_games: set[str] = set()
+    kickoff_by_game: dict[str, datetime | None] = {}
+    valid_teams_by_game: dict[str, set[str]] = {}
     for g in scoreboard.games:
+        kickoff_by_game[g.id] = _parse_utc(g.date_utc)
+        valid_teams_by_game[g.id] = {g.home.team_abbr, g.away.team_abbr}
         if g.status_state == "post":
             finished_games.add(g.id)
             if g.home.winner:
@@ -223,8 +312,18 @@ async def league_leaderboard(
     )
     picks_rows = (await db.execute(picks_stmt)).scalars().all()
     picks_by_user: dict[int, list[UserPick]] = {}
+    purged_invalid = False
     for p in picks_rows:
+        valid_teams = valid_teams_by_game.get(p.game_id)
+        if valid_teams is None or not _pick_is_valid_for_game(
+            p, kickoff_by_game.get(p.game_id), valid_teams
+        ):
+            await db.delete(p)
+            purged_invalid = True
+            continue
         picks_by_user.setdefault(p.user_id, []).append(p)
+    if purged_invalid:
+        await db.commit()
 
     raw_entries: list[LeagueLeaderboardEntry] = []
     for member in members:

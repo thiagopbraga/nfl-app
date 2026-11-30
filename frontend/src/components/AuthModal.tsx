@@ -1,5 +1,6 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { LogOut, RefreshCw, User, X } from "lucide-react";
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { loginUser, registerUser, updateUserPreferences } from "../services/api";
 import { useAuthStore } from "../store/useAuthStore";
@@ -12,6 +13,7 @@ interface AuthModalProps {
 
 export function AuthModal({ isOpen, onClose }: AuthModalProps) {
   const { t, i18n } = useTranslation();
+  const queryClient = useQueryClient();
   const user = useAuthStore((s) => s.user);
   const setAuth = useAuthStore((s) => s.setAuth);
   const updateUser = useAuthStore((s) => s.updateUser);
@@ -30,6 +32,22 @@ export function AuthModal({ isOpen, onClose }: AuthModalProps) {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [infoMsg, setInfoMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [isOpen, onClose]);
+
+  const formatAuthError = (err: unknown) => {
+    const raw = err instanceof Error ? err.message : t("common.error");
+    if (/invalid email or password/i.test(raw)) return t("auth.errInvalidCredentials");
+    if (/email already registered/i.test(raw)) return t("auth.errEmailExists");
+    return raw;
+  };
 
   if (!isOpen) return null;
 
@@ -54,12 +72,13 @@ export function AuthModal({ isOpen, onClose }: AuthModalProps) {
 
       setAuth(res.access_token, res.user);
       if (mode === "login") {
-        if (res.user.favorite_team) setFavoriteTeam(res.user.favorite_team);
+        setFavoriteTeam(res.user.favorite_team ?? null);
         setRegion(res.user.region);
       }
+      queryClient.invalidateQueries({ queryKey: ["pickem"] });
       onClose();
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : t("common.error"));
+      setErrorMsg(formatAuthError(err));
     } finally {
       setBusy(false);
     }
@@ -79,7 +98,7 @@ export function AuthModal({ isOpen, onClose }: AuthModalProps) {
       updateUser(updated);
       setInfoMsg(t("auth.synced"));
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : t("common.error"));
+      setErrorMsg(formatAuthError(err));
     } finally {
       setBusy(false);
     }
@@ -96,6 +115,7 @@ export function AuthModal({ isOpen, onClose }: AuthModalProps) {
           <button
             type="button"
             onClick={onClose}
+            aria-label={t("teamModal.close")}
             className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-800 hover:text-white"
           >
             <X className="h-4 w-4" />
@@ -141,6 +161,8 @@ export function AuthModal({ isOpen, onClose }: AuthModalProps) {
                 type="button"
                 onClick={() => {
                   logout();
+                  setFavoriteTeam(null);
+                  queryClient.removeQueries({ queryKey: ["pickem"] });
                   onClose();
                 }}
                 className="inline-flex items-center gap-1.5 rounded-xl border border-rose-500/40 bg-rose-500/10 px-4 py-2 text-xs font-bold text-rose-300 hover:bg-rose-500/20"
@@ -175,10 +197,14 @@ export function AuthModal({ isOpen, onClose }: AuthModalProps) {
 
             {mode === "register" && (
               <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-400">
+                <label
+                  htmlFor="auth-display-name"
+                  className="mb-1 block text-xs font-semibold text-slate-400"
+                >
                   {t("auth.nameLabel")}
                 </label>
                 <input
+                  id="auth-display-name"
                   type="text"
                   required
                   minLength={2}
@@ -190,10 +216,14 @@ export function AuthModal({ isOpen, onClose }: AuthModalProps) {
             )}
 
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-400">
+              <label
+                htmlFor="auth-email"
+                className="mb-1 block text-xs font-semibold text-slate-400"
+              >
                 {t("auth.emailLabel")}
               </label>
               <input
+                id="auth-email"
                 type="email"
                 required
                 value={email}
@@ -203,10 +233,14 @@ export function AuthModal({ isOpen, onClose }: AuthModalProps) {
             </div>
 
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-400">
+              <label
+                htmlFor="auth-password"
+                className="mb-1 block text-xs font-semibold text-slate-400"
+              >
                 {t("auth.passwordLabel")}
               </label>
               <input
+                id="auth-password"
                 type="password"
                 required
                 minLength={6}

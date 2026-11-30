@@ -109,7 +109,17 @@
     "noSchedule": "No schedule games found.",
     "home": "Home",
     "away": "Away",
-    "expYears": "yrs"
+    "expYears": "yrs",
+    "expOne": "1 yr",
+    "rookie": "Rookie",
+    "status_active": "Active",
+    "status_questionable": "Questionable",
+    "status_doubtful": "Doubtful",
+    "status_out": "Out",
+    "status_injured_reserve": "Injured Reserve",
+    "status_practice_squad": "Practice Squad",
+    "status_day_to_day": "Day-To-Day",
+    "status_suspended": "Suspended"
   },
   "news": {
     "title": "NFL News",
@@ -123,6 +133,7 @@
     "translatedBadge": "PT-BR Summary",
     "cachedBadge": "Cached",
     "keyPoints": "Key Takeaways",
+    "translateError": "Translation service unavailable right now. Please try again shortly.",
     "empty": "No news items available for the current filters."
   },
   "playoffs": {
@@ -177,7 +188,12 @@
     "joinBtn": "Join",
     "noLeagues": "You haven't joined any leagues yet. Create one or enter a friend's invite code!",
     "inviteCode": "Code",
-    "player": "Player"
+    "player": "Player",
+    "pickError": "Unable to save your pick on the server.",
+    "errInviteNotFound": "League invite code not found.",
+    "errNotMember": "You are not a member of this league.",
+    "errGameLocked": "Picks cannot be saved for games that have already started or finished.",
+    "errInvalidTeam": "Selected team is not part of this matchup."
   },
   "auth": {
     "modalTitle": "Gridiron Hub Account",
@@ -191,7 +207,9 @@
     "registerBtn": "Create Account",
     "syncPrefs": "Sync Preferences",
     "synced": "Preferences saved to your account!",
-    "logout": "Sign Out"
+    "logout": "Sign Out",
+    "errInvalidCredentials": "Invalid email or password.",
+    "errEmailExists": "Email already registered."
   },
   "glossary": {
     "title": "NFL Glossary",
@@ -235,7 +253,8 @@
     "customTag": "Curated",
     "saveBtn": "Save",
     "saved": "Saved!",
-    "resetBtn": "Reset to automatic"
+    "resetBtn": "Reset to automatic",
+    "adminOnly": "Available to authenticated administrators only."
   },
   "common": {
     "loading": "Loading NFL data...",
