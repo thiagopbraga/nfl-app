@@ -1,0 +1,31 @@
+name: Deploy to Hostinger VPS
+
+on:
+  workflow_dispatch:
+  # Para ativar deploy automatico a cada push na main, descomente abaixo:
+  # push:
+  #   branches: [main]
+
+jobs:
+  deploy:
+    name: Deploy Gridiron Hub via SSH
+    runs-on: ubuntu-latest
+    steps:
+      - name: Configure SSH and trigger VPS deploy
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          VPS_PORT: ${{ vars.VPS_PORT || '22' }}
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          VPS_APP_DIR: ${{ vars.VPS_APP_DIR || '/opt/nfl-app' }}
+        run: |
+          set -euo pipefail
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "$VPS_SSH_KEY" > ~/.ssh/id_deploy
+          chmod 600 ~/.ssh/id_deploy
+          ssh -i ~/.ssh/id_deploy \
+            -p "$VPS_PORT" \
+            -o StrictHostKeyChecking=accept-new \
+            "${VPS_USER}@${VPS_HOST}" \
+            "cd '${VPS_APP_DIR}' && ./scripts/deploy-vps.sh"
+          rm -f ~/.ssh/id_deploy
