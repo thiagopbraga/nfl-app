@@ -1,4 +1,10 @@
 node_modules/
 dist/
+dist-ssr/
 .vite/
+.env
+.env.*
 *.local
+*.log
+coverage/
+.git/

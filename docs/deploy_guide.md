@@ -53,3 +53,14 @@ O arquivo `render.yaml` na raiz já define o serviço Docker (`backend/Dockerfil
 3. Após o deploy, acesse o site via `https://...` no celular/desktop para:
    - Instalar o aplicativo na tela inicial (**Add to Home Screen / Instalar PWA**);
    - Ativar as notificações **Web Push** com o Service Worker funcionando mesmo com o app fechado.
+
+---
+
+## Opção 3 — Deploy em VPS da Hostinger (Docker Compose + Caddy HTTPS)
+
+Para rodar tudo em uma única VPS KVM com **PostgreSQL 16**, **FastAPI**, **Nginx PWA** e **HTTPS automático (Let's Encrypt)** via `Caddyfile` e `docker-compose.prod.yml`, siga o guia completo passo a passo com todos os comandos:
+
+- [Guia completo: VPS Hostinger](./hostinger_vps_deploy.md)
+- Scripts prontos: `scripts/deploy-vps.sh` e `scripts/backup-db.sh`
+- Template de produção: `.env.prod.example`
+- Workflow CI/CD opcional: `.github/workflows/deploy-hostinger.yml`
