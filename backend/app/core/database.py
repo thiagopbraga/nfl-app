@@ -41,13 +41,16 @@ async def init_db() -> None:
 
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
-        try:
+
+    # Transação separada: o modelo User já inclui is_admin, então em bancos novos o ALTER falha. Se rodasse no mesmo begin() do create_all, o Postgres abortaria a transação e desfaria as tabelas.
+    try:
+        async with engine.begin() as conn:
             await conn.execute(
                 text("ALTER TABLE users ADD COLUMN is_admin BOOLEAN NOT NULL DEFAULT FALSE")
             )
-        except Exception:
-            # Coluna já existe em bancos novos ou já migrados
-            pass
+    except Exception:
+        # Coluna já existe em bancos novos ou já migrados
+        pass
 
 
 async def get_db() -> AsyncGenerator[AsyncSession, None]:
