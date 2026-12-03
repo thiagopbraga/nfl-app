@@ -1,13 +1,16 @@
 """Cliente assíncrono para os endpoints públicos da ESPN NFL com cache TTL e fallback."""
 
+from collections import OrderedDict
 from datetime import datetime, timezone
 from functools import lru_cache
 import html
 import json
+import logging
 from pathlib import Path
 import re
+import time
 from typing import Any
-from urllib.parse import quote_plus
+from urllib.parse import quote_plus, urlsplit
 
 import httpx
 
@@ -39,6 +42,8 @@ from app.schemas.nfl import (
 )
 from app.services.broadcast_service import resolve_broadcasts
 from app.services.rss_service import fetch_rss_news
+
+logger = logging.getLogger(__name__)
 
 DATA_DIR = Path(__file__).resolve().parent.parent / "data"
 SITE_API_BASE = "https://site.api.espn.com/apis/site/v2/sports/football/nfl"
@@ -170,6 +175,78 @@ def teams_by_id() -> dict[str, TeamMeta]:
     return {t.espn_id: t for t in load_teams_meta()}
 
 
+ESPN_HOST_FALLBACKS: dict[str, str] = {
+    "site.api.espn.com": "site.web.api.espn.com",
+}
+ESPN_BROWSER_HEADERS: dict[str, str] = {
+    "User-Agent": (
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+        "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+    ),
+    "Accept": "application/json, text/plain, */*",
+    "Accept-Language": "pt-BR,pt;q=0.9,en-US;q=0.8,en;q=0.7",
+    "Origin": "https://www.espn.com.br",
+    "Referer": "https://www.espn.com.br/",
+}
+RETRYABLE_STATUS = {403, 429, 500, 502, 503, 504}
+LOCALE_PARAMS = ("lang", "region")
+STALE_MAX_ENTRIES = 512
+UPSTREAM_COOLDOWN_SECONDS = 30.0
+
+# Última resposta válida por consulta, sem TTL: usada só quando a ESPN falha.
+_STALE_RESPONSES: OrderedDict[str, dict[str, Any]] = OrderedDict()
+_cooldown_until = 0.0
+
+
+def _stale_key(url: str, params: dict[str, Any] | None) -> str:
+    items = sorted((k, str(v)) for k, v in (params or {}).items())
+    return f"{url}?{items}"
+
+
+def _build_attempts(
+    url: str, params: dict[str, Any] | None
+) -> list[tuple[str, dict[str, Any] | None]]:
+    """Monta a sequência de tentativas: host original, host alternativo, sem lang/region."""
+    urls = [url]
+    host = urlsplit(url).hostname or ""
+    alt_host = ESPN_HOST_FALLBACKS.get(host)
+    if alt_host:
+        urls.append(url.replace(f"//{host}/", f"//{alt_host}/", 1))
+
+    attempts: list[tuple[str, dict[str, Any] | None]] = [(u, params) for u in urls]
+    if params and any(k in params for k in LOCALE_PARAMS):
+        stripped = {k: v for k, v in params.items() if k not in LOCALE_PARAMS}
+        attempts.extend((u, stripped or None) for u in urls)
+    return attempts
+
+
+def _remember_stale(key: str, data: dict[str, Any]) -> None:
+    _STALE_RESPONSES[key] = data
+    _STALE_RESPONSES.move_to_end(key)
+    while len(_STALE_RESPONSES) > STALE_MAX_ENTRIES:
+        _STALE_RESPONSES.popitem(last=False)
+
+
+def _upstream_in_cooldown() -> bool:
+    return time.monotonic() < _cooldown_until
+
+
+def _start_cooldown() -> None:
+    global _cooldown_until
+    _cooldown_until = time.monotonic() + UPSTREAM_COOLDOWN_SECONDS
+
+
+def _clear_cooldown() -> None:
+    global _cooldown_until
+    _cooldown_until = 0.0
+
+
+def reset_upstream_state() -> None:
+    """Limpa o cache stale e o cooldown (usado em testes)."""
+    _STALE_RESPONSES.clear()
+    _clear_cooldown()
+
+
 class ESPNClient:
     """Cliente HTTP assíncrono para consultar e normalizar dados públicos da ESPN."""
 
@@ -178,18 +255,61 @@ class ESPNClient:
         self._transport = transport
 
     async def _get_json(self, url: str, params: dict[str, Any] | None = None) -> dict[str, Any]:
-        headers = {
-            "User-Agent": "GridironHub/0.1 (+https://github.com/thiagopbraga/nfl-app)",
-            "Accept": "application/json",
-        }
+        """Busca JSON da ESPN com headers de navegador, hosts alternativos e último cache válido.
+
+        A ESPN (Akamai) responde 403 para alguns IPs de VPS/datacenter e para clientes que não
+        parecem navegador. Por isso tentamos, em ordem: a URL original, o espelho
+        ``site.web.api.espn.com`` e, se houver ``lang``/``region``, as mesmas URLs sem esses
+        parâmetros. Se tudo falhar, devolvemos a última resposta válida (stale) da mesma consulta.
+        """
+        stale_key = _stale_key(url, params)
+        attempts = _build_attempts(url, params)
+
+        if _upstream_in_cooldown():
+            stale = _STALE_RESPONSES.get(stale_key)
+            if stale is not None:
+                return stale
+
+        last_exc: httpx.HTTPError | None = None
         async with httpx.AsyncClient(
             timeout=self._settings.espn_timeout_seconds,
-            headers=headers,
+            headers=ESPN_BROWSER_HEADERS,
             transport=self._transport,
+            follow_redirects=True,
         ) as client:
-            response = await client.get(url, params=params)
-            response.raise_for_status()
-            return response.json()
+            for attempt_url, attempt_params in attempts:
+                try:
+                    response = await client.get(attempt_url, params=attempt_params)
+                    response.raise_for_status()
+                    data = response.json()
+                except httpx.HTTPStatusError as exc:
+                    last_exc = exc
+                    status = exc.response.status_code
+                    logger.warning("ESPN %s em %s", status, exc.request.url)
+                    # 404/400 não são bloqueio: hosts alternativos não vão ajudar.
+                    if status not in RETRYABLE_STATUS:
+                        break
+                    continue
+                except httpx.HTTPError as exc:
+                    last_exc = exc
+                    logger.warning("ESPN indisponível em %s: %s", attempt_url, exc)
+                    continue
+                except ValueError as exc:
+                    last_exc = httpx.DecodingError(str(exc))
+                    logger.warning("ESPN devolveu JSON inválido em %s", attempt_url)
+                    continue
+
+                _remember_stale(stale_key, data)
+                _clear_cooldown()
+                return data
+
+        _start_cooldown()
+        stale = _STALE_RESPONSES.get(stale_key)
+        if stale is not None:
+            logger.warning("ESPN falhou para %s; servindo último cache válido", url)
+            return stale
+        assert last_exc is not None
+        raise last_exc
 
     def _build_competitor(self, comp_data: dict[str, Any]) -> CompetitorInfo:
         team_raw = comp_data.get("team") or {}
