@@ -3,6 +3,7 @@ import { RefreshCw, Search } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { GameCard } from "../../components/GameCard";
+import { WeekSelect } from "../../components/WeekSelect";
 import { fetchGames } from "../../services/api";
 import { usePreferencesStore } from "../../store/usePreferencesStore";
 import type { GameCard as GameCardType } from "../../types/nfl";
@@ -34,6 +35,14 @@ export function GamesPage() {
       const hasLive = query.state.data?.games.some((g) => g.status_state === "in");
       return hasLive ? 45_000 : false;
     },
+  });
+
+  // Scoreboard sem filtros = semana em andamento segundo a ESPN. Mesma chave da
+  // carga inicial da página, então não gera requisição extra.
+  const { data: currentData } = useQuery({
+    queryKey: ["games", undefined, undefined, undefined, region, i18n.language],
+    queryFn: () => fetchGames({ region, lang: i18n.language }),
+    staleTime: 5 * 60_000,
   });
 
   const filteredGames = useMemo(() => {
@@ -70,6 +79,20 @@ export function GamesPage() {
   const activeSeason = season ?? data?.season ?? CURRENT_YEAR;
   const activeType = seasonType ?? data?.season_type ?? 2;
   const activeWeek = week ?? data?.week ?? 1;
+  const currentWeek =
+    currentData &&
+    currentData.season === activeSeason &&
+    currentData.season_type === activeType
+      ? currentData.week
+      : undefined;
+  const weekOptions = (
+    data?.available_weeks.length
+      ? data.available_weeks
+      : Array.from({ length: 18 }, (_, i) => ({
+          week: i + 1,
+          label: `${t("games.week")} ${i + 1}`,
+        }))
+  ).map((w) => ({ value: w.week, label: formatWeekLabel(w.label, i18n.language) }));
 
   return (
     <div className="min-w-0 space-y-6">
@@ -128,26 +151,17 @@ export function GamesPage() {
         </div>
 
         <div>
-          <label className="mb-1 block text-xs font-semibold text-slate-400">
+          <label id="games-week-label" className="mb-1 block text-xs font-semibold text-slate-400">
             {t("games.week")}
           </label>
-          <select
+          <WeekSelect
+            ariaLabelledBy="games-week-label"
             value={activeWeek}
-            onChange={(e) => setWeek(Number(e.target.value))}
-            className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white focus:border-[var(--team-accent)] focus:outline-none"
-          >
-            {(data?.available_weeks.length
-              ? data.available_weeks
-              : Array.from({ length: 18 }, (_, i) => ({
-                  week: i + 1,
-                  label: `${t("games.week")} ${i + 1}`,
-                }))
-            ).map((w) => (
-              <option key={w.week} value={w.week}>
-                {formatWeekLabel(w.label, i18n.language)}
-              </option>
-            ))}
-          </select>
+            options={weekOptions}
+            onChange={setWeek}
+            currentValue={currentWeek}
+            currentLabel={t("games.currentWeek")}
+          />
         </div>
 
         <div>
