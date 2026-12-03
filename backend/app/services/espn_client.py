@@ -46,8 +46,8 @@ from app.services.rss_service import fetch_rss_news
 logger = logging.getLogger(__name__)
 
 DATA_DIR = Path(__file__).resolve().parent.parent / "data"
-SITE_API_BASE = "https://site.api.espn.com/apis/site/v2/sports/football/nfl"
-STANDINGS_API_URL = "https://site.api.espn.com/apis/v2/sports/football/nfl/standings"
+SITE_API_BASE = "https://site.web.api.espn.com/apis/site/v2/sports/football/nfl"
+STANDINGS_API_URL = "https://site.web.api.espn.com/apis/v2/sports/football/nfl/standings"
 
 ABBR_ALIASES: dict[str, str] = {
     "WAS": "WSH",
@@ -176,6 +176,7 @@ def teams_by_id() -> dict[str, TeamMeta]:
 
 
 ESPN_HOST_FALLBACKS: dict[str, str] = {
+    "site.web.api.espn.com": "site.api.espn.com",
     "site.api.espn.com": "site.web.api.espn.com",
 }
 ESPN_BROWSER_HEADERS: dict[str, str] = {
@@ -189,12 +190,12 @@ ESPN_BROWSER_HEADERS: dict[str, str] = {
     "Referer": "https://www.espn.com.br/",
 }
 RETRYABLE_STATUS = {403, 429, 500, 502, 503, 504}
-LOCALE_PARAMS = ("lang", "region")
 STALE_MAX_ENTRIES = 512
+STALE_MAX_AGE_SECONDS = 24 * 60 * 60
 UPSTREAM_COOLDOWN_SECONDS = 30.0
 
-# Última resposta válida por consulta, sem TTL: usada só quando a ESPN falha.
-_STALE_RESPONSES: OrderedDict[str, dict[str, Any]] = OrderedDict()
+# Última resposta válida por consulta, além do TTL fresco, por até 24 h.
+_STALE_RESPONSES: OrderedDict[str, tuple[float, dict[str, Any]]] = OrderedDict()
 _cooldown_until = 0.0
 
 
@@ -206,25 +207,36 @@ def _stale_key(url: str, params: dict[str, Any] | None) -> str:
 def _build_attempts(
     url: str, params: dict[str, Any] | None
 ) -> list[tuple[str, dict[str, Any] | None]]:
-    """Monta a sequência de tentativas: host original, host alternativo, sem lang/region."""
-    urls = [url]
+    """Host pedido e, se houver espelho, uma repetição no outro host com o mesmo path e params."""
+    attempts = [(url, params)]
     host = urlsplit(url).hostname or ""
     alt_host = ESPN_HOST_FALLBACKS.get(host)
     if alt_host:
-        urls.append(url.replace(f"//{host}/", f"//{alt_host}/", 1))
-
-    attempts: list[tuple[str, dict[str, Any] | None]] = [(u, params) for u in urls]
-    if params and any(k in params for k in LOCALE_PARAMS):
-        stripped = {k: v for k, v in params.items() if k not in LOCALE_PARAMS}
-        attempts.extend((u, stripped or None) for u in urls)
+        attempts.append((url.replace(f"//{host}/", f"//{alt_host}/", 1), params))
     return attempts
 
 
+def _stale_clock() -> float:
+    return time.monotonic()
+
+
 def _remember_stale(key: str, data: dict[str, Any]) -> None:
-    _STALE_RESPONSES[key] = data
+    _STALE_RESPONSES[key] = (_stale_clock(), data)
     _STALE_RESPONSES.move_to_end(key)
     while len(_STALE_RESPONSES) > STALE_MAX_ENTRIES:
         _STALE_RESPONSES.popitem(last=False)
+
+
+def _lookup_stale(key: str) -> dict[str, Any] | None:
+    entry = _STALE_RESPONSES.get(key)
+    if entry is None:
+        return None
+    stored_at, data = entry
+    if _stale_clock() - stored_at > STALE_MAX_AGE_SECONDS:
+        del _STALE_RESPONSES[key]
+        return None
+    _STALE_RESPONSES.move_to_end(key)
+    return data
 
 
 def _upstream_in_cooldown() -> bool:
@@ -255,18 +267,19 @@ class ESPNClient:
         self._transport = transport
 
     async def _get_json(self, url: str, params: dict[str, Any] | None = None) -> dict[str, Any]:
-        """Busca JSON da ESPN com headers de navegador, hosts alternativos e último cache válido.
+        """Busca JSON da ESPN no host principal e, se falhar, uma vez no outro host.
 
-        A ESPN (Akamai) responde 403 para alguns IPs de VPS/datacenter e para clientes que não
-        parecem navegador. Por isso tentamos, em ordem: a URL original, o espelho
-        ``site.web.api.espn.com`` e, se houver ``lang``/``region``, as mesmas URLs sem esses
-        parâmetros. Se tudo falhar, devolvemos a última resposta válida (stale) da mesma consulta.
+        ``site.api.espn.com`` (Akamai) responde 403 para o IP da VPS. O host principal é
+        ``site.web.api.espn.com``. Em 403, 429, 5xx ou erro de rede, a mesma URL (path e
+        query) é repetida uma vez no host espelho. Se os dois falharem, devolvemos a última
+        resposta boa da mesma consulta, por até 24 h. Sem esse cache, a exceção segue
+        para o endpoint, que responde 502.
         """
         stale_key = _stale_key(url, params)
         attempts = _build_attempts(url, params)
 
         if _upstream_in_cooldown():
-            stale = _STALE_RESPONSES.get(stale_key)
+            stale = _lookup_stale(stale_key)
             if stale is not None:
                 return stale
 
@@ -304,7 +317,7 @@ class ESPNClient:
                 return data
 
         _start_cooldown()
-        stale = _STALE_RESPONSES.get(stale_key)
+        stale = _lookup_stale(stale_key)
         if stale is not None:
             logger.warning("ESPN falhou para %s; servindo último cache válido", url)
             return stale
