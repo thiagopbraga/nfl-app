@@ -1,18 +1,32 @@
 import { useQuery } from "@tanstack/react-query";
 import { ArrowRight, Newspaper, Sparkles, Star } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
+import { FeaturedGameCard } from "../../components/FeaturedGameCard";
 import { GameCard } from "../../components/GameCard";
 import { TeamSelectorModal } from "../../components/TeamSelectorModal";
 import { fetchGames, fetchNews, fetchTeams } from "../../services/api";
 import { usePreferencesStore } from "../../store/usePreferencesStore";
-import { formatRelativeDate } from "../../utils/formatDate";
+import { formatRelativeDate, formatWeekLabel } from "../../utils/formatDate";
+import {
+  buildHomeGamesView,
+  getNextWeekTarget,
+  shouldLoadNextWeek,
+} from "../../utils/homeGames";
 
 export function HomePage() {
   const { t, i18n } = useTranslation();
   const [selectorOpen, setSelectorOpen] = useState(false);
   const [newsTab, setNewsTab] = useState<"all" | "team">("all");
+  const [now, setNow] = useState(() => new Date());
+
+  useEffect(() => {
+    const id = window.setInterval(() => {
+      setNow(new Date());
+    }, 60_000);
+    return () => window.clearInterval(id);
+  }, []);
 
   const favoriteTeam = usePreferencesStore((s) => s.favoriteTeam);
   const region = usePreferencesStore((s) => s.region);
@@ -31,6 +45,35 @@ export function HomePage() {
     refetchInterval: 45_000,
   });
 
+  const wantNextWeek = shouldLoadNextWeek(scoreboardData, now);
+  const nextWeekTarget = scoreboardData ? getNextWeekTarget(scoreboardData) : null;
+
+  const { data: nextScoreboardData, isLoading: nextWeekLoading } = useQuery({
+    queryKey: [
+      "games",
+      "next-week",
+      nextWeekTarget?.season,
+      nextWeekTarget?.season_type,
+      nextWeekTarget?.week,
+      region,
+      i18n.language,
+    ],
+    queryFn: () =>
+      fetchGames({
+        season: nextWeekTarget!.season,
+        season_type: nextWeekTarget!.season_type,
+        week: nextWeekTarget!.week,
+        region,
+        lang: i18n.language,
+      }),
+    enabled: wantNextWeek && nextWeekTarget !== null,
+    refetchInterval: 45_000,
+  });
+
+  const homeGamesView = buildHomeGamesView(scoreboardData, nextScoreboardData, now);
+  const isGamesSectionLoading =
+    gamesLoading || (wantNextWeek && nextWeekTarget !== null && nextWeekLoading);
+
   const effectiveTeamFilter = newsTab === "team" && favoriteTeam ? favoriteTeam : null;
 
   const { data: newsData, isLoading: newsLoading } = useQuery({
@@ -45,10 +88,27 @@ export function HomePage() {
   });
 
   const favTeamMeta = teamsData?.teams.find((team) => team.abbr === favoriteTeam) ?? null;
-  const games = scoreboardData?.games ?? [];
+  const activeScoreboard = homeGamesView.activeScoreboard;
+  const activeGames = activeScoreboard?.games ?? [];
   const favGame = favoriteTeam
-    ? games.find((g) => g.home.team_abbr === favoriteTeam || g.away.team_abbr === favoriteTeam) ?? null
+    ? activeGames.find(
+        (g) => g.home.team_abbr === favoriteTeam || g.away.team_abbr === favoriteTeam
+      ) ?? null
     : null;
+
+  const matchedWeekOption = activeScoreboard?.available_weeks.find(
+    (w) => w.week === activeScoreboard.week
+  );
+  const resolvedWeekLabel = activeScoreboard
+    ? formatWeekLabel(
+        matchedWeekOption?.label ?? `${t("games.week")} ${activeScoreboard.week}`,
+        i18n.language
+      )
+    : "";
+
+  const { featuredGame, featuredKind, gridGames, todayCarryoverGames } = homeGamesView;
+  const hasAnyVisibleGames =
+    todayCarryoverGames.length > 0 || featuredGame !== null || gridGames.length > 0;
 
   return (
     <div className="min-w-0 space-y-8">
@@ -132,10 +192,12 @@ export function HomePage() {
       <section className="space-y-4">
         <div className="flex items-center justify-between gap-4">
           <div>
-            <h2 className="text-xl font-bold text-white">{t("home.weekGames")}</h2>
-            {scoreboardData && (
+            <h2 className="text-xl font-bold text-white">
+              {homeGamesView.isNextWeekPreview ? t("home.nextWeekGames") : t("home.weekGames")}
+            </h2>
+            {activeScoreboard && (
               <p className="text-xs text-slate-400">
-                {scoreboardData.season} • {t("games.week")} {scoreboardData.week} ({region})
+                {activeScoreboard.season} • {resolvedWeekLabel} ({region})
               </p>
             )}
           </div>
@@ -148,17 +210,58 @@ export function HomePage() {
           </Link>
         </div>
 
-        {gamesLoading ? (
+        {isGamesSectionLoading ? (
           <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
             {[1, 2, 3].map((i) => (
               <div key={i} className="h-40 animate-pulse rounded-2xl bg-slate-900" />
             ))}
           </div>
+        ) : !hasAnyVisibleGames ? (
+          <div className="flex flex-col items-center justify-between gap-3 rounded-2xl border border-slate-800 bg-slate-900/60 p-6 text-center sm:flex-row sm:text-left">
+            <p className="text-sm text-slate-300">{t("home.noActiveGames")}</p>
+            <Link
+              to="/games"
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-800 px-4 py-2 text-xs font-semibold text-white transition hover:border-slate-500 hover:bg-slate-700"
+            >
+              {t("home.viewPastGames")}
+              <ArrowRight className="h-3.5 w-3.5" />
+            </Link>
+          </div>
         ) : (
-          <div className="grid min-w-0 grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
-            {games.slice(0, 6).map((game) => (
-              <GameCard key={game.id} game={game} />
-            ))}
+          <div className="space-y-5">
+            {todayCarryoverGames.length > 0 && (
+              <div className="space-y-2.5">
+                <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400">
+                  {t("home.todayGames")}
+                </h3>
+                <div className="grid min-w-0 grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+                  {todayCarryoverGames.map((game) => (
+                    <GameCard key={game.id} game={game} />
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {featuredGame && featuredKind && (
+              <FeaturedGameCard game={featuredGame} kind={featuredKind} />
+            )}
+
+            {gridGames.length > 0 && (
+              <div className="space-y-3">
+                {featuredGame && (
+                  <div className="flex items-center justify-between">
+                    <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400">
+                      {t("home.moreWeekGames")} ({gridGames.length})
+                    </h3>
+                  </div>
+                )}
+                <div className="grid min-w-0 grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+                  {gridGames.map((game) => (
+                    <GameCard key={game.id} game={game} />
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
         )}
       </section>
