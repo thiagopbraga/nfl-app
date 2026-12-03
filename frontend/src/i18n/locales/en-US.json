@@ -62,6 +62,7 @@
     "season": "Season",
     "seasonType": "Stage",
     "week": "Week",
+    "currentWeek": "Current",
     "searchTeam": "Filter by team...",
     "preseason": "Preseason",
     "regular": "Regular Season",
