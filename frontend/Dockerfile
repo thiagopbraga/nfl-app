@@ -5,6 +5,10 @@ COPY package*.json ./
 RUN npm ci
 
 COPY . .
+ARG VITE_SITE_URL=""
+ARG APP_DOMAIN=""
+ENV VITE_SITE_URL=$VITE_SITE_URL
+ENV APP_DOMAIN=$APP_DOMAIN
 RUN npm run build
 
 FROM nginx:1.27-alpine

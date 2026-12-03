@@ -59,6 +59,9 @@ services:
     build:
       context: ./frontend
       dockerfile: Dockerfile
+      args:
+        APP_DOMAIN: ${APP_DOMAIN:-}
+        VITE_SITE_URL: ${SITE_URL:-}
     restart: unless-stopped
     depends_on:
       backend:
