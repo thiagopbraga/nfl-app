@@ -33,6 +33,166 @@
       "note_en": "International & special free YouTube broadcasts"
     }
   },
-  "primetime_us_networks": ["ESPN", "ABC", "NBC", "PRIME VIDEO", "AMAZON PRIME VIDEO", "NFL NET", "NFL NETWORK", "PEACOCK", "NETFLIX"],
-  "game_overrides": {}
+  "primetime_us_networks": [
+    "ESPN",
+    "ABC",
+    "NBC",
+    "PRIME VIDEO",
+    "AMAZON PRIME VIDEO",
+    "NFL NET",
+    "NFL NETWORK",
+    "PEACOCK",
+    "NETFLIX"
+  ],
+  "game_overrides": {},
+  "matchup_overrides": {
+    "_comment": "Chave: data no horário de Brasília (AAAA-MM-DD) -> 'VISITANTE@MANDANTE' (siglas ESPN). Cada item pode sobrescrever name/url/note_pt/note_en do provider.",
+    "2026-12-06": {
+      "DET@ATL": [
+        {
+          "provider": "dazn_gamepass",
+          "url": "https://www.dazn.com/pt-BR/competitions/nfl",
+          "note_pt": "Exclusivo no DAZN (Game Pass)",
+          "note_en": "DAZN (Game Pass) exclusive"
+        }
+      ],
+      "JAX@CHI": [
+        {
+          "provider": "dazn_gamepass",
+          "url": "https://www.dazn.com/pt-BR/competitions/nfl",
+          "note_pt": "Ao vivo no DAZN (Game Pass)",
+          "note_en": "Live on DAZN (Game Pass)"
+        },
+        {
+          "provider": "espn_disney",
+          "name": "Disney+ / ESPN 2",
+          "url": "https://www.disneyplus.com/pt-br",
+          "note_pt": "Ao vivo na ESPN 2 e no Disney+",
+          "note_en": "Live on ESPN 2 and Disney+"
+        }
+      ],
+      "CIN@CLE": [
+        {
+          "provider": "dazn_gamepass",
+          "url": "https://www.dazn.com/pt-BR/competitions/nfl",
+          "note_pt": "Ao vivo no DAZN (Game Pass)",
+          "note_en": "Live on DAZN (Game Pass)"
+        },
+        {
+          "provider": "sportv_getv",
+          "name": "SporTV 3 / Globoplay",
+          "url": "https://globoplay.globo.com/canais/sportv/",
+          "note_pt": "Ao vivo no sportv3 e no Globoplay",
+          "note_en": "Live on sportv3 and Globoplay"
+        }
+      ],
+      "GB@NO": [
+        {
+          "provider": "dazn_gamepass",
+          "url": "https://www.dazn.com/pt-BR/competitions/nfl",
+          "note_pt": "Exclusivo no DAZN (Game Pass)",
+          "note_en": "DAZN (Game Pass) exclusive"
+        }
+      ],
+      "SF@NYG": [
+        {
+          "provider": "dazn_gamepass",
+          "url": "https://www.dazn.com/pt-BR/competitions/nfl",
+          "note_pt": "Exclusivo no DAZN (Game Pass)",
+          "note_en": "DAZN (Game Pass) exclusive"
+        }
+      ],
+      "LAC@TB": [
+        {
+          "provider": "dazn_gamepass",
+          "url": "https://www.dazn.com/pt-BR/competitions/nfl",
+          "note_pt": "Exclusivo no DAZN (Game Pass)",
+          "note_en": "DAZN (Game Pass) exclusive"
+        }
+      ],
+      "WSH@TEN": [
+        {
+          "provider": "dazn_gamepass",
+          "url": "https://www.dazn.com/pt-BR/competitions/nfl",
+          "note_pt": "Exclusivo no DAZN (Game Pass)",
+          "note_en": "DAZN (Game Pass) exclusive"
+        }
+      ],
+      "PHI@ARI": [
+        {
+          "provider": "dazn_gamepass",
+          "url": "https://www.dazn.com/pt-BR/competitions/nfl",
+          "note_pt": "Exclusivo no DAZN (Game Pass)",
+          "note_en": "DAZN (Game Pass) exclusive"
+        }
+      ],
+      "MIA@DEN": [
+        {
+          "provider": "dazn_gamepass",
+          "url": "https://www.dazn.com/pt-BR/competitions/nfl",
+          "note_pt": "Exclusivo no DAZN (Game Pass)",
+          "note_en": "DAZN (Game Pass) exclusive"
+        }
+      ],
+      "CAR@MIN": [
+        {
+          "provider": "dazn_gamepass",
+          "url": "https://www.dazn.com/pt-BR/competitions/nfl",
+          "note_pt": "Ao vivo no DAZN (Game Pass)",
+          "note_en": "Live on DAZN (Game Pass)"
+        },
+        {
+          "provider": "espn_disney",
+          "name": "Disney+ / ESPN 2",
+          "url": "https://www.disneyplus.com/pt-br",
+          "note_pt": "Ao vivo na ESPN 2 e no Disney+",
+          "note_en": "Live on ESPN 2 and Disney+"
+        }
+      ],
+      "BUF@NE": [
+        {
+          "provider": "cazetv",
+          "name": "ge tv (YouTube)",
+          "url": "https://www.youtube.com/watch?v=Uo36STN8lw8",
+          "note_pt": "Ao vivo e grátis no canal ge tv",
+          "note_en": "Live and free on ge tv's YouTube channel"
+        },
+        {
+          "provider": "dazn_gamepass",
+          "url": "https://www.dazn.com/pt-BR/competitions/nfl",
+          "note_pt": "Ao vivo no DAZN (Game Pass)",
+          "note_en": "Live on DAZN (Game Pass)"
+        },
+        {
+          "provider": "sportv_getv",
+          "name": "SporTV 2 / Globoplay",
+          "url": "https://globoplay.globo.com/canais/sportv/",
+          "note_pt": "Ao vivo no sportv2 e no Globoplay",
+          "note_en": "Live on sportv2 and Globoplay"
+        }
+      ],
+      "HOU@PIT": [
+        {
+          "provider": "cazetv",
+          "name": "ge tv (YouTube)",
+          "url": "https://www.youtube.com/watch?v=330HdDtcCLg",
+          "note_pt": "Só o aquecimento, às 21h25 (o jogo não passa)",
+          "note_en": "Pregame show only, 9:25 PM BRT (no game coverage)"
+        },
+        {
+          "provider": "dazn_gamepass",
+          "url": "https://www.dazn.com/pt-BR/competitions/nfl",
+          "note_pt": "Ao vivo no DAZN (Game Pass)",
+          "note_en": "Live on DAZN (Game Pass)"
+        },
+        {
+          "provider": "sportv_getv",
+          "name": "SporTV 2 / Globoplay",
+          "url": "https://globoplay.globo.com/canais/sportv/",
+          "note_pt": "Ao vivo no sportv2 e no Globoplay",
+          "note_en": "Live on sportv2 and Globoplay"
+        }
+      ]
+    }
+  }
 }

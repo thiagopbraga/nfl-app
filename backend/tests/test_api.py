@@ -1117,3 +1117,34 @@ def test_pickem_purges_legacy_fraudulent_and_invalid_picks() -> None:
     assert lb.json()["entries"][0]["wrong"] == 0
     assert picks_res.status_code == 200
     assert picks_res.json()["picks"] == []
+
+
+def test_resolve_broadcasts_matchup_override_uses_brasilia_date_and_custom_links() -> None:
+    def _event(event_id: str, date: str, away: str, home: str) -> dict:
+        return {
+            "id": event_id,
+            "date": date,
+            "competitions": [
+                {
+                    "broadcasts": [{"names": ["CBS"]}],
+                    "venue": {"address": {"country": "USA"}},
+                    "competitors": [
+                        {"homeAway": "home", "team": {"abbreviation": home}},
+                        {"homeAway": "away", "team": {"abbreviation": away}},
+                    ],
+                }
+            ],
+        }
+
+    exclusive = resolve_broadcasts(_event("1", "2026-12-06T18:00Z", "DET", "ATL"), region="BR", lang="pt-BR")
+    assert [b.id for b in exclusive] == ["dazn_gamepass"]
+    assert exclusive[0].url == "https://www.dazn.com/pt-BR/competitions/nfl"
+
+    # 22h20 em Brasília = 01:20 UTC do dia seguinte
+    snf = resolve_broadcasts(_event("2", "2026-12-07T01:20Z", "HOU", "PIT"), region="BR", lang="pt-BR")
+    assert snf[0].url == "https://www.youtube.com/watch?v=330HdDtcCLg"
+    assert "aquecimento" in (snf[0].note or "")
+    assert [b.name for b in snf][1:] == ["NFL Game Pass (DAZN)", "SporTV 2 / Globoplay"]
+
+    other_day = resolve_broadcasts(_event("3", "2026-12-13T18:00Z", "DET", "ATL"), region="BR", lang="pt-BR")
+    assert "sportv_getv" in [b.id for b in other_day]

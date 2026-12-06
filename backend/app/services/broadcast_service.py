@@ -1,6 +1,6 @@
 """Motor de resolução 'Onde Assistir' para Brasil (BR) e Estados Unidos (US)."""
 
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 import json
 from pathlib import Path
 from typing import Any
@@ -12,6 +12,8 @@ from app.models.entities import BroadcastOverride
 from app.schemas.nfl import BroadcastOption, BroadcastProviderInfo
 
 DATA_DIR = Path(__file__).resolve().parent.parent / "data"
+# Brasil não tem horário de verão desde 2019: UTC-3 fixo evita depender de tzdata no container.
+BRT = timezone(timedelta(hours=-3))
 
 US_NETWORK_META: dict[str, tuple[str, str]] = {
     "CBS": ("tv", "https://www.paramountplus.com/shows/nfl-on-cbs/"),
@@ -107,6 +109,38 @@ def _is_special_international_game(event: dict[str, Any]) -> bool:
     return False
 
 
+def _matchup_key(event: dict[str, Any]) -> tuple[str, str] | None:
+    """Retorna (data em Brasília, 'AWAY@HOME') para casar com matchup_overrides."""
+    date_str = event.get("date") or ((event.get("competitions") or [{}])[0].get("date"))
+    if not date_str:
+        return None
+    try:
+        local_date = datetime.fromisoformat(str(date_str).replace("Z", "+00:00")).astimezone(BRT).date().isoformat()
+    except ValueError:
+        return None
+    competitors = ((event.get("competitions") or [{}])[0].get("competitors")) or []
+    abbrs: dict[str, str] = {}
+    for comp in competitors:
+        side = comp.get("homeAway")
+        abbr = str((comp.get("team") or {}).get("abbreviation") or "").upper()
+        if side in ("home", "away") and abbr:
+            abbrs[side] = abbr
+    if "home" not in abbrs or "away" not in abbrs:
+        return None
+    return local_date, f"{abbrs['away']}@{abbrs['home']}"
+
+
+def _find_matchup_override(event: dict[str, Any], rules: dict[str, Any]) -> list[dict[str, Any]] | None:
+    key = _matchup_key(event)
+    if key is None:
+        return None
+    by_date = (rules.get("matchup_overrides") or {}).get(key[0])
+    if not isinstance(by_date, dict):
+        return None
+    entries = by_date.get(key[1])
+    return entries if isinstance(entries, list) else None
+
+
 def load_br_providers() -> list[BroadcastProviderInfo]:
     rules = _load_br_rules()
     providers = rules.get("providers", {})
@@ -179,6 +213,26 @@ def resolve_broadcasts(
 
     custom_note: str | None = None
     provider_ids: list[str] = []
+    matchup_entries = None if (db_overrides and event_id in db_overrides) else _find_matchup_override(event, rules)
+    if matchup_entries is not None:
+        matchup_result: list[BroadcastOption] = []
+        for entry in matchup_entries:
+            meta = providers.get(str(entry.get("provider") or ""))
+            if not meta:
+                continue
+            note_key = "note_pt" if is_pt else "note_en"
+            matchup_result.append(
+                BroadcastOption(
+                    id=meta["id"],
+                    name=entry.get("name") or meta["name"],
+                    type=entry.get("type") or meta.get("type", "streaming"),
+                    url=entry.get("url") or meta.get("url"),
+                    note=entry.get(note_key) or meta.get(note_key),
+                    region="BR",
+                )
+            )
+        return matchup_result
+
     if db_overrides and event_id in db_overrides:
         provider_ids, custom_note = db_overrides[event_id]
     elif event_id in overrides:
