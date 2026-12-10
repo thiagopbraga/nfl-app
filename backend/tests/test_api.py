@@ -25,7 +25,7 @@ from app.core.database import AsyncSessionLocal, Base
 from app.main import app
 from app.models.entities import HistoricalGame, PushSubscription, User, UserPick
 from app.schemas.nfl import StandingsDivision, StandingsResponse, StandingsTeamEntry, TranslateNewsRequest
-from app.services.broadcast_service import resolve_broadcasts
+from app.services.broadcast_service import DATA_DIR, resolve_broadcasts
 from app.services.espn_client import ESPNClient, load_teams_meta
 from app.services.nflverse_service import get_head_to_head, get_super_bowls, normalize_historical_abbr
 from app.services.playoff_service import build_playoff_picture
@@ -1148,3 +1148,76 @@ def test_resolve_broadcasts_matchup_override_uses_brasilia_date_and_custom_links
 
     other_day = resolve_broadcasts(_event("3", "2026-12-13T18:00Z", "DET", "ATL"), region="BR", lang="pt-BR")
     assert "sportv_getv" in [b.id for b in other_day]
+
+
+def test_resolve_broadcasts_week_14_matchup_overrides() -> None:
+    """Semana 14 (TNF 10/12, domingo 13/12 e MNF 14/12) usa a data de Brasília."""
+
+    def _event(event_id: str, date: str, away: str, home: str, network: str = "CBS") -> dict:
+        return {
+            "id": event_id,
+            "date": date,
+            "competitions": [
+                {
+                    "broadcasts": [{"names": [network]}],
+                    "venue": {"address": {"country": "USA"}},
+                    "competitors": [
+                        {"homeAway": "home", "team": {"abbreviation": home}},
+                        {"homeAway": "away", "team": {"abbreviation": away}},
+                    ],
+                }
+            ],
+        }
+
+    rules = json.loads((DATA_DIR / "broadcasts_br.json").read_text(encoding="utf-8"))
+    assert rules["providers"]["dazn_gamepass"]["url"] == "https://www.dazn.com/l/nfl-game-pass"
+    assert rules["providers"]["getv_youtube"]["name"] == "ge tv (YouTube)"
+    assert rules["providers"]["getv_youtube"]["url"] == "https://www.youtube.com/@getv"
+
+    # 22h15 BRT de quinta = 01:15Z de sexta. ESPN/Disney+ não entra.
+    tnf = resolve_broadcasts(_event("min-ne", "2026-12-11T01:15Z", "MIN", "NE", "PRIME VIDEO"), region="BR", lang="pt-BR")
+    assert [b.id for b in tnf] == ["getv_youtube", "dazn_gamepass", "sportv_getv"]
+    assert tnf[0].name == "ge tv (YouTube)"
+    assert tnf[0].url == "https://www.youtube.com/watch?v=jc-mlJDj0NE"
+    assert tnf[2].name == "SporTV / Globoplay"
+    assert tnf[2].url == "https://globoplay.globo.com/canais/sportv/"
+
+    nyg = resolve_broadcasts(_event("nyg-sea", "2026-12-13T21:25Z", "NYG", "SEA"), region="BR", lang="pt-BR")
+    assert [b.id for b in nyg] == ["getv_youtube", "dazn_gamepass"]
+    assert nyg[0].url == "https://www.youtube.com/watch?v=sJH2BeEz3G4"
+
+    # 22h20 BRT de domingo = 01:20Z de segunda. SNF sem ESPN/Disney+.
+    snf = resolve_broadcasts(_event("buf-gb", "2026-12-14T01:20Z", "BUF", "GB", "NBC"), region="BR", lang="pt-BR")
+    assert [b.id for b in snf] == ["dazn_gamepass", "sportv_getv"]
+    assert snf[1].name == "SporTV / Globoplay"
+
+    # 22h15 BRT de segunda = 01:15Z de terça.
+    mnf = resolve_broadcasts(_event("pit-jax", "2026-12-15T01:15Z", "PIT", "JAX", "ESPN"), region="BR", lang="pt-BR")
+    assert [b.id for b in mnf] == ["dazn_gamepass", "espn_disney"]
+    assert mnf[1].name == "ESPN / Disney+"
+
+    afternoon = resolve_broadcasts(_event("kc-cin", "2026-12-13T18:00Z", "KC", "CIN"), region="BR", lang="pt-BR")
+    assert [b.id for b in afternoon] == ["dazn_gamepass"]
+    assert "Exclusivo" in (afternoon[0].note or "")
+
+    sunday_only_dazn = [
+        "KC@CIN",
+        "ATL@CLE",
+        "TEN@DET",
+        "CHI@MIA",
+        "DEN@NYJ",
+        "IND@PHI",
+        "HOU@WSH",
+        "NO@CAR",
+        "TB@BAL",
+        "LAC@LV",
+        "LAR@SF",
+    ]
+    for matchup in sunday_only_dazn:
+        away, home = matchup.split("@")
+        options = resolve_broadcasts(_event(matchup, "2026-12-13T18:00Z", away, home), region="BR", lang="pt-BR")
+        assert [b.id for b in options] == ["dazn_gamepass"], matchup
+
+    fallback = resolve_broadcasts(_event("fallback", "2026-11-22T18:00Z", "DAL", "NYG"), region="BR", lang="pt-BR")
+    dazn = next(b for b in fallback if b.id == "dazn_gamepass")
+    assert dazn.url == "https://www.dazn.com/l/nfl-game-pass"
