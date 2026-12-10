@@ -143,11 +143,41 @@ describe("Correções do tour mobile", () => {
     expect(await screen.findByRole("status")).toHaveTextContent("Não foi possível copiar o resumo");
   });
 
+  it("mantém o botão de highlights com a grafia Oficiais", async () => {
+    await i18n.changeLanguage("pt-BR");
+    const label = i18n.t("gameDetail.youtubeHighlightsBtn");
+    expect(label).toBe("Ver Highlights Oficiais no YouTube (NFL)");
+    expect(label).not.toMatch(/Oficias/);
+  });
+
   it("esconde a curadoria de /brasil de quem não é admin", async () => {
     renderWithProviders(<BrazilSpotlightPage />);
     await waitFor(() => expect(api.fetchBrazilSpotlight).toHaveBeenCalled());
     expect(screen.queryByText("Curadoria Semanal: Onde Assistir (BR)")).not.toBeInTheDocument();
+    expect(screen.queryByText(/Ajuste os canais brasileiros/)).not.toBeInTheDocument();
     expect(api.fetchBroadcastOverrides).not.toHaveBeenCalled();
+  });
+
+  it("esconde a curadoria de /brasil de usuário logado que não é admin", async () => {
+    useAuthStore.setState({
+      token: "token",
+      user: {
+        id: 2,
+        email: "fan@example.com",
+        display_name: "Torcedor",
+        favorite_team: null,
+        region: "BR",
+        locale: "pt-BR",
+        spoiler_free: false,
+        is_admin: false,
+      },
+    });
+    renderWithProviders(<BrazilSpotlightPage />);
+    await waitFor(() => expect(api.fetchBrazilSpotlight).toHaveBeenCalled());
+    expect(screen.queryByRole("heading", { name: /Curadoria Semanal/ })).not.toBeInTheDocument();
+    expect(screen.queryByText(/Ajuste os canais brasileiros/)).not.toBeInTheDocument();
+    expect(api.fetchBroadcastOverrides).not.toHaveBeenCalled();
+    expect(api.fetchGames).not.toHaveBeenCalled();
   });
 
   it("mostra a curadoria de /brasil para admin", async () => {
