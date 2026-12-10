@@ -1,8 +1,9 @@
 import { useMutation } from "@tanstack/react-query";
-import { ExternalLink, Languages, Newspaper, Sparkles } from "lucide-react";
+import { ExternalLink, Languages, Sparkles } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useQuery } from "@tanstack/react-query";
+import { NewsThumbnail } from "../../components/NewsThumbnail";
 import { fetchNews, translateNews } from "../../services/api";
 import { usePreferencesStore } from "../../store/usePreferencesStore";
 import type { NewsItem, TranslateNewsResponse } from "../../types/nfl";
@@ -28,18 +29,11 @@ function NewsArticleCard({ item }: { item: NewsItem }) {
   return (
     <article className="flex flex-col overflow-hidden rounded-2xl border border-slate-800 bg-slate-900/75 transition hover:border-slate-600">
       <a href={item.url} target="_blank" rel="noreferrer" className="group block">
-        {item.image_url ? (
-          <img
-            src={item.image_url}
-            alt={item.title}
-            className="h-44 w-full object-cover transition duration-300 group-hover:scale-[1.02]"
-            loading="lazy"
-          />
-        ) : (
-          <div className="flex h-44 items-center justify-center bg-slate-800/70">
-            <Newspaper className="h-10 w-10 text-slate-600" />
-          </div>
-        )}
+        <NewsThumbnail
+          src={item.image_url}
+          alt={item.title}
+          className="h-44 w-full object-cover transition duration-300 group-hover:scale-[1.02]"
+        />
       </a>
 
       <div className="flex flex-1 flex-col justify-between p-4">

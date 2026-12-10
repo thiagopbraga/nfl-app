@@ -73,6 +73,24 @@ describe("Seletor de semana da Central de Jogos", () => {
     expect(screen.getByRole("option", { name: /Semana 13/ })).toHaveAttribute("aria-current", "date");
   });
 
+  it("não mostra Semana 1 enquanto a semana atual ainda não chegou", async () => {
+    let resolveFetch: (value: ScoreboardResponse) => void = () => {};
+    vi.mocked(api.fetchGames).mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolveFetch = resolve;
+        })
+    );
+    renderPage();
+
+    expect(screen.queryByRole("button", { name: /Semana/ })).not.toBeInTheDocument();
+    expect(screen.getByRole("status", { name: /Carregando/ })).toBeInTheDocument();
+
+    resolveFetch(scoreboard(14));
+    expect(await screen.findByRole("button", { name: /Semana 14/ })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Semana 1\b/ })).not.toBeInTheDocument();
+  });
+
   it("navega pelo teclado e fecha com Escape", async () => {
     const user = userEvent.setup();
     renderPage();

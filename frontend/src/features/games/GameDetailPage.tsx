@@ -191,7 +191,7 @@ export function GameDetailPage() {
 
       {/* Stats + Leaders */}
       {!hideSpoilers && (
-        <div className="grid gap-6 lg:grid-cols-2">
+        <div className="grid min-w-0 gap-6 lg:grid-cols-2">
           <section className="rounded-2xl border border-slate-800 bg-slate-900/70 p-5">
             <h2 className="mb-4 text-base font-bold text-white">{t("gameDetail.teamStats")}</h2>
             {team_stats.length === 0 ? (
@@ -214,7 +214,7 @@ export function GameDetailPage() {
             )}
           </section>
 
-          <section className="rounded-2xl border border-slate-800 bg-slate-900/70 p-5">
+          <section className="min-w-0 rounded-2xl border border-slate-800 bg-slate-900/70 p-5">
             <h2 className="mb-4 text-base font-bold text-white">{t("gameDetail.leaders")}</h2>
             {leaders.length === 0 ? (
               <p className="text-sm text-slate-400">{t("gameDetail.noStatsYet")}</p>
@@ -223,15 +223,15 @@ export function GameDetailPage() {
                 {leaders.slice(0, 6).map((leader, idx) => (
                   <div
                     key={`${leader.team_abbr}-${leader.category}-${idx}`}
-                    className="flex items-center justify-between gap-3 rounded-xl bg-slate-950/60 px-3.5 py-2.5 text-sm"
+                    className="flex min-w-0 items-start justify-between gap-3 rounded-xl bg-slate-950/60 px-3.5 py-2.5 text-sm"
                   >
-                    <div>
-                      <div className="text-xs font-semibold text-slate-400">
+                    <div className="min-w-0">
+                      <div className="break-words text-xs font-semibold text-slate-400">
                         {leader.team_abbr} • {leader.category}
                       </div>
-                      <div className="font-bold text-white">{leader.player_name}</div>
+                      <div className="break-words font-bold text-white">{leader.player_name}</div>
                     </div>
-                    <div className="text-right text-xs font-semibold text-[var(--team-accent)] tabular-nums">
+                    <div className="max-w-[58%] shrink text-right text-xs font-semibold leading-snug break-words text-[var(--team-accent)] tabular-nums">
                       {leader.display_value}
                     </div>
                   </div>
@@ -255,15 +255,15 @@ export function GameDetailPage() {
                   key={idx}
                   className="flex items-start justify-between gap-4 rounded-xl border border-slate-800/80 bg-slate-950/60 p-3 text-sm"
                 >
-                  <div className="flex items-start gap-3">
+                  <div className="flex min-w-0 items-start gap-3">
                     {sp.team_logo && (
-                      <img src={sp.team_logo} alt={sp.team_abbr} className="mt-0.5 h-6 w-6 object-contain" />
+                      <img src={sp.team_logo} alt={sp.team_abbr} className="mt-0.5 h-6 w-6 shrink-0 object-contain" />
                     )}
-                    <div>
+                    <div className="min-w-0">
                       <div className="text-xs font-semibold text-slate-400">
                         Q{sp.period} • {sp.clock} {sp.play_type ? `• ${sp.play_type}` : ""}
                       </div>
-                      <p className="mt-0.5 text-slate-200">{sp.text}</p>
+                      <p className="mt-0.5 break-words text-slate-200">{sp.text}</p>
                     </div>
                   </div>
                   <div className="shrink-0 font-bold text-white tabular-nums">

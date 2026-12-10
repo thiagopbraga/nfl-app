@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, Cloud, Copy, Lock, Plus, Trophy, UserPlus, Users } from "lucide-react";
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { AuthModal } from "../../components/AuthModal";
 import {
@@ -14,7 +14,7 @@ import {
 } from "../../services/api";
 import { useAuthStore } from "../../store/useAuthStore";
 import { usePreferencesStore } from "../../store/usePreferencesStore";
-import { formatGameDateTime } from "../../utils/formatDate";
+import { formatGameDateTime, formatWeekLabel } from "../../utils/formatDate";
 
 export function PickemPage() {
   const { t, i18n } = useTranslation();
@@ -30,6 +30,8 @@ export function PickemPage() {
   const [week, setWeek] = useState<number | undefined>(undefined);
   const [copied, setCopied] = useState(false);
   const [copiedCode, setCopiedCode] = useState(false);
+  const [copyToast, setCopyToast] = useState<{ tone: "ok" | "err"; message: string } | null>(null);
+  const copyToastTimer = useRef<number | null>(null);
   const [authModalOpen, setAuthModalOpen] = useState(false);
 
   const [newLeagueName, setNewLeagueName] = useState("");
@@ -164,6 +166,12 @@ export function PickemPage() {
     return { correct, wrong, pending, pickedCount, accuracy };
   }, [games, picks]);
 
+  const showCopyToast = (tone: "ok" | "err", message: string) => {
+    if (copyToastTimer.current) window.clearTimeout(copyToastTimer.current);
+    setCopyToast({ tone, message });
+    copyToastTimer.current = window.setTimeout(() => setCopyToast(null), 2800);
+  };
+
   const handleCopySummary = async () => {
     const lines = [
       `Gridiron Hub Pick'em — ${data?.season ?? ""} ${t("games.week")} ${activeWeek}`,
@@ -175,12 +183,28 @@ export function PickemPage() {
       if (!pick) continue;
       lines.push(`• ${g.away.team_abbr} @ ${g.home.team_abbr} -> ${pick}`);
     }
+    const summary = lines.join("\n");
     try {
-      await navigator.clipboard.writeText(lines.join("\n"));
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(summary);
+      } else {
+        const area = document.createElement("textarea");
+        area.value = summary;
+        area.setAttribute("readonly", "");
+        area.style.position = "fixed";
+        area.style.left = "-9999px";
+        document.body.appendChild(area);
+        area.select();
+        const ok = document.execCommand("copy");
+        document.body.removeChild(area);
+        if (!ok) throw new Error("copy command failed");
+      }
       setCopied(true);
-      setTimeout(() => setCopied(false), 2500);
-    } catch {
-      // Fallback silencioso
+      window.setTimeout(() => setCopied(false), 2500);
+      showCopyToast("ok", t("pickem.copied"));
+    } catch (err) {
+      console.error("Failed to copy pick'em summary", err);
+      showCopyToast("err", t("pickem.copyError"));
     }
   };
 
@@ -252,7 +276,7 @@ export function PickemPage() {
                 }))
             ).map((w) => (
               <option key={w.week} value={w.week}>
-                {w.label}
+                {formatWeekLabel(w.label, i18n.language)}
               </option>
             ))}
           </select>
@@ -262,28 +286,28 @@ export function PickemPage() {
       {tab === "picks" ? (
         <>
           {/* Stats Summary + Copy */}
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="grid flex-1 grid-cols-2 gap-3 sm:grid-cols-4">
-              <div className="rounded-2xl border border-slate-800 bg-slate-900/75 p-4">
-                <div className="text-xs text-slate-400">{t("pickem.correct")}</div>
+          <div className="flex flex-col gap-3 lg:flex-row lg:items-stretch">
+            <div className="grid min-w-0 w-full flex-1 grid-cols-2 gap-3 sm:grid-cols-4">
+              <div className="min-w-0 rounded-2xl border border-slate-800 bg-slate-900/75 p-4">
+                <div className="break-words text-xs leading-snug text-slate-400">{t("pickem.correct")}</div>
                 <div className="mt-1 text-2xl font-black text-emerald-400 tabular-nums">
                   {stats.correct}
                 </div>
               </div>
-              <div className="rounded-2xl border border-slate-800 bg-slate-900/75 p-4">
-                <div className="text-xs text-slate-400">{t("pickem.wrong")}</div>
+              <div className="min-w-0 rounded-2xl border border-slate-800 bg-slate-900/75 p-4">
+                <div className="break-words text-xs leading-snug text-slate-400">{t("pickem.wrong")}</div>
                 <div className="mt-1 text-2xl font-black text-rose-400 tabular-nums">
                   {stats.wrong}
                 </div>
               </div>
-              <div className="rounded-2xl border border-slate-800 bg-slate-900/75 p-4">
-                <div className="text-xs text-slate-400">{t("pickem.pending")}</div>
+              <div className="min-w-0 rounded-2xl border border-slate-800 bg-slate-900/75 p-4">
+                <div className="break-words text-xs leading-snug text-slate-400">{t("pickem.pending")}</div>
                 <div className="mt-1 text-2xl font-black text-amber-300 tabular-nums">
                   {stats.pending}
                 </div>
               </div>
-              <div className="rounded-2xl border border-slate-800 bg-slate-900/75 p-4">
-                <div className="text-xs text-slate-400">{t("pickem.accuracy")}</div>
+              <div className="min-w-0 rounded-2xl border border-slate-800 bg-slate-900/75 p-4">
+                <div className="break-words text-xs leading-snug text-slate-400">{t("pickem.accuracy")}</div>
                 <div className="mt-1 flex items-center gap-1.5 text-2xl font-black text-white tabular-nums">
                   <Trophy className="h-5 w-5 text-amber-400" />
                   {stats.accuracy}%
@@ -295,7 +319,7 @@ export function PickemPage() {
               type="button"
               onClick={handleCopySummary}
               disabled={stats.pickedCount === 0}
-              className="inline-flex items-center gap-2 rounded-xl border border-slate-700 bg-slate-900 px-4 py-3 text-xs font-bold text-white transition hover:border-[var(--team-accent)] disabled:opacity-50"
+              className="inline-flex w-full shrink-0 items-center justify-center gap-2 rounded-xl border border-slate-700 bg-slate-900 px-4 py-3 text-center text-xs font-bold text-white transition hover:border-[var(--team-accent)] disabled:opacity-50 lg:w-auto lg:self-center"
             >
               {copied ? <Check className="h-4 w-4 text-emerald-400" /> : <Copy className="h-4 w-4" />}
               {copied ? t("pickem.copied") : t("pickem.copySummary")}
@@ -550,6 +574,20 @@ export function PickemPage() {
       )}
 
       <AuthModal isOpen={authModalOpen} onClose={() => setAuthModalOpen(false)} />
+
+      {copyToast && (
+        <div
+          role="status"
+          aria-live="polite"
+          className={`fixed bottom-24 left-1/2 z-50 w-[min(92vw,24rem)] -translate-x-1/2 rounded-xl border px-4 py-3 text-center text-sm font-semibold shadow-xl ${
+            copyToast.tone === "ok"
+              ? "border-emerald-500/40 bg-emerald-950 text-emerald-100"
+              : "border-rose-500/40 bg-rose-950 text-rose-100"
+          }`}
+        >
+          {copyToast.message}
+        </div>
+      )}
     </div>
   );
 }

@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { RefreshCw, Search } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -6,7 +6,7 @@ import { GameCard } from "../../components/GameCard";
 import { WeekSelect } from "../../components/WeekSelect";
 import { fetchGames } from "../../services/api";
 import { usePreferencesStore } from "../../store/usePreferencesStore";
-import type { GameCard as GameCardType } from "../../types/nfl";
+import type { GameCard as GameCardType, ScoreboardResponse } from "../../types/nfl";
 import { formatDayGroupHeader, formatWeekLabel, getLocalDayKey } from "../../utils/formatDate";
 
 const CURRENT_YEAR = new Date().getFullYear();
@@ -14,6 +14,7 @@ const SEASONS = Array.from({ length: 8 }, (_, idx) => CURRENT_YEAR - idx);
 
 export function GamesPage() {
   const { t, i18n } = useTranslation();
+  const queryClient = useQueryClient();
   const region = usePreferencesStore((s) => s.region);
 
   const [season, setSeason] = useState<number | undefined>(undefined);
@@ -31,6 +32,16 @@ export function GamesPage() {
         region,
         lang: i18n.language,
       }),
+    // A home já carregou a semana atual. Reusar esse cache evita o flash de "Semana 1".
+    placeholderData: () => {
+      if (season !== undefined || seasonType !== undefined || week !== undefined) return undefined;
+      return queryClient.getQueryData<ScoreboardResponse>([
+        "games",
+        "current",
+        region,
+        i18n.language,
+      ]);
+    },
     refetchInterval: (query) => {
       const hasLive = query.state.data?.games.some((g) => g.status_state === "in");
       return hasLive ? 45_000 : false;
@@ -78,7 +89,7 @@ export function GamesPage() {
   const hasLiveGames = filteredGames.some((g) => g.status_state === "in");
   const activeSeason = season ?? data?.season ?? CURRENT_YEAR;
   const activeType = seasonType ?? data?.season_type ?? 2;
-  const activeWeek = week ?? data?.week ?? 1;
+  const activeWeek = week ?? data?.week;
   const currentWeek =
     currentData &&
     currentData.season === activeSeason &&
@@ -154,14 +165,24 @@ export function GamesPage() {
           <label id="games-week-label" className="mb-1 block text-xs font-semibold text-slate-400">
             {t("games.week")}
           </label>
-          <WeekSelect
-            ariaLabelledBy="games-week-label"
-            value={activeWeek}
-            options={weekOptions}
-            onChange={setWeek}
-            currentValue={currentWeek}
-            currentLabel={t("games.currentWeek")}
-          />
+          {activeWeek === undefined ? (
+            <div
+              role="status"
+              aria-label={t("common.loading")}
+              className="flex h-10 items-center rounded-xl border border-slate-700 bg-slate-950 px-3 text-sm text-slate-400"
+            >
+              <span className="truncate">{t("common.loading")}</span>
+            </div>
+          ) : (
+            <WeekSelect
+              ariaLabelledBy="games-week-label"
+              value={activeWeek}
+              options={weekOptions}
+              onChange={setWeek}
+              currentValue={currentWeek}
+              currentLabel={t("games.currentWeek")}
+            />
+          )}
         </div>
 
         <div>

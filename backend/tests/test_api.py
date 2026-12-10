@@ -26,11 +26,15 @@ from app.main import app
 from app.models.entities import HistoricalGame, PushSubscription, User, UserPick
 from app.schemas.nfl import StandingsDivision, StandingsResponse, StandingsTeamEntry, TranslateNewsRequest
 from app.services.broadcast_service import DATA_DIR, resolve_broadcasts
-from app.services.espn_client import ESPNClient, load_teams_meta
+from app.services.espn_client import ESPNClient, balance_parentheses, load_teams_meta
 from app.services.nflverse_service import get_head_to_head, get_super_bowls, normalize_historical_abbr
 from app.services.playoff_service import build_playoff_picture
 from app.services.push_worker import check_and_dispatch_alerts
-from app.services.rss_service import parse_rss_content
+from app.services.rss_service import (
+    NewsImageError,
+    fetch_allowlisted_news_image,
+    parse_rss_content,
+)
 from app.services.translator_service import TranslationUnavailableError, translate_news_article
 
 MOCK_SCOREBOARD: dict[str, Any] = {
@@ -135,7 +139,7 @@ MOCK_SUMMARY: dict[str, Any] = {
             "clock": {"displayValue": "08:10"},
             "team": {"abbreviation": "KC"},
             "type": {"text": "Passing Touchdown"},
-            "text": "Mahomes 15 yd pass to Kelce",
+            "text": "Mahomes 15 yd pass to Kelce (Butker kick",
             "awayScore": 0,
             "homeScore": 7,
         }
@@ -350,6 +354,7 @@ def test_games_and_detail_endpoints() -> None:
     assert len(detail["linescores"]) == 4
     assert detail["team_stats"][0]["home_value"] == "402"
     assert len(detail["scoring_plays"]) == 1
+    assert detail["scoring_plays"][0]["text"] == "Mahomes 15 yd pass to Kelce (Butker kick)"
 
 
 def test_news_endpoint() -> None:
@@ -1221,3 +1226,110 @@ def test_resolve_broadcasts_week_14_matchup_overrides() -> None:
     fallback = resolve_broadcasts(_event("fallback", "2026-11-22T18:00Z", "DAL", "NYG"), region="BR", lang="pt-BR")
     dazn = next(b for b in fallback if b.id == "dazn_gamepass")
     assert dazn.url == "https://www.dazn.com/l/nfl-game-pass"
+
+
+@pytest.mark.asyncio
+async def test_news_drops_imageless_rss_duplicate_of_api_story() -> None:
+    api_article = {
+        "articles": [
+            {
+                "id": "50734700",
+                "headline": "Tyreek Hill suspended for the rest of the season",
+                "description": "The receiver is out.",
+                "published": "2026-12-10T12:00:00Z",
+                "links": {"web": {"href": "https://www.espn.com/nfl/story/_/id/50734700/tyreek-hill"}},
+                "images": [{"type": "header", "url": "https://a.espncdn.com/photo/hill.jpg"}],
+            }
+        ]
+    }
+    rss = """<?xml version="1.0" encoding="UTF-8"?>
+    <rss version="2.0"><channel>
+      <item>
+        <title>Free agent WR Tyreek Hill suspended by NFL</title>
+        <link>https://www.espn.com/nfl/story/_/id/50734700/tyreek-hill-rss</link>
+        <description>No photo in the feed.</description>
+        <pubDate>Thu, 10 Dec 2026 15:00:00 GMT</pubDate>
+      </item>
+    </channel></rss>"""
+
+    def _transport(request: httpx.Request) -> httpx.Response:
+        url = str(request.url)
+        if "/news" in url and "rss" not in url:
+            return httpx.Response(200, json=api_article)
+        return httpx.Response(200, text=rss)
+
+    cache_store.clear()
+    client = ESPNClient(transport=httpx.MockTransport(_transport))
+    res = await client.get_news(lang="en-US", limit=10, include_en=True)
+    assert len(res.items) == 1
+    assert res.items[0].image_url == "https://a.espncdn.com/photo/hill.jpg"
+    assert res.items[0].title.startswith("Tyreek Hill")
+
+
+def test_balance_parentheses_closes_unbalanced_scoring_text() -> None:
+    raw = "Rome Odunze 49 Yd passe de Caleb Williams (Cairo Santos Ponto Extra"
+    assert balance_parentheses(raw) == raw + ")"
+    closed = "Trevor Lawrence 9 Jardas de Corrida (Cam Little PAT Failed)"
+    assert balance_parentheses(closed) == closed
+    assert balance_parentheses("Cam Little 33 Yd Field Goal") == "Cam Little 33 Yd Field Goal"
+
+
+def test_rss_html_image_is_proxied_for_profootballrumors() -> None:
+    xml = """<?xml version="1.0" encoding="UTF-8"?>
+    <rss version="2.0" xmlns:content="http://purl.org/rss/1.0/modules/content/">
+      <channel><title>PFR</title>
+        <item>
+          <title>Jaguars Extend S Jessie Bates</title>
+          <link>https://www.profootballrumors.com/2026/12/jaguars-extend-bates</link>
+          <description>Jacksonville keeps the safety.</description>
+          <content:encoded><![CDATA[<p><img src="https://www.profootballrumors.com/files/2026/12/bates.jpg" /></p>]]></content:encoded>
+          <pubDate>Thu, 10 Dec 2026 15:00:04 +0000</pubDate>
+        </item>
+        <item>
+          <title>Chiefs win on Sunday</title>
+          <link>https://ge.globo.com/nfl/chiefs</link>
+          <description>Kansas City.</description>
+          <enclosure url="https://s2-ge.glbimg.com/photo.jpg" type="image/jpeg" />
+          <pubDate>Thu, 10 Dec 2026 12:00:00 GMT</pubDate>
+        </item>
+        <item>
+          <title>NBA committee recommends a Vegas bid</title>
+          <link>https://www.espn.com/nba/story/_/id/50741467/vegas</link>
+          <description>Not an NFL story.</description>
+          <pubDate>Thu, 10 Dec 2026 12:00:00 GMT</pubDate>
+        </item>
+      </channel>
+    </rss>"""
+    items = parse_rss_content(xml, source="TestRSS", language="en", teams=load_teams_meta())
+    by_title = {item.title: item for item in items}
+    proxied = by_title["Jaguars Extend S Jessie Bates"].image_url or ""
+    assert proxied.startswith("/api/v1/news/image?src=")
+    assert "profootballrumors.com" in proxied
+    assert by_title["Chiefs win on Sunday"].image_url == "https://s2-ge.glbimg.com/photo.jpg"
+    assert "NBA committee recommends a Vegas bid" not in by_title
+
+
+@pytest.mark.asyncio
+async def test_news_image_proxy_allowlist() -> None:
+    jpeg = b"\xff\xd8\xff\xe0" + b"\x00" * 20
+
+    def _ok(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, content=jpeg, headers={"content-type": "application/octet-stream"})
+
+    data, media = await fetch_allowlisted_news_image(
+        "https://www.profootballrumors.com/files/2026/12/bates.jpg",
+        transport=httpx.MockTransport(_ok),
+    )
+    assert media == "image/jpeg"
+    assert data.startswith(b"\xff\xd8")
+
+    with pytest.raises(NewsImageError):
+        await fetch_allowlisted_news_image(
+            "https://evil.example/secret.jpg",
+            transport=httpx.MockTransport(_ok),
+        )
+
+    with TestClient(app) as client:
+        denied = client.get("/api/v1/news/image", params={"src": "https://evil.example/secret.jpg"})
+    assert denied.status_code == 400
+    assert "VAPID" not in denied.text

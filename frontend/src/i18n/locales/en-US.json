@@ -183,7 +183,8 @@
     "tabPicks": "My Picks",
     "tabLeagues": "Friend Leagues",
     "copySummary": "Copy Picks Summary",
-    "copied": "Copied!",
+    "copied": "Picks summary copied.",
+    "copyError": "Couldn't copy the summary. Please try again.",
     "record": "Record",
     "correct": "Correct",
     "wrong": "Wrong",
@@ -249,8 +250,8 @@
     "enableFirst": "Enable notifications first before testing.",
     "testBody": "Alerts are active for {{team}} on Gridiron Hub!",
     "testSent": "Test notification sent!",
-    "workerVapidActive": "Web Push VAPID worker active",
-    "workerLocalMode": "Local mode (set VAPID keys in .env for background push)"
+    "pushReady": "Alerts can also arrive while the app is closed.",
+    "pushPreview": "Alerts work while the app is open."
   },
   "brazil": {
     "title": "NFL Brazil & Extras",
