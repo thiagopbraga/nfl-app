@@ -1,9 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, Flag, Globe2, Lock, RotateCcw, Save, Tv } from "lucide-react";
+import { Check, Flag, Globe2, RotateCcw, Save, Tv } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
-import { BroadcastBadges } from "../../components/BroadcastBadges";
 import { GameCard } from "../../components/GameCard";
 import {
   deleteBroadcastOverride,
@@ -33,11 +32,13 @@ export function BrazilSpotlightPage() {
   const { data: overridesData } = useQuery({
     queryKey: ["broadcastOverrides"],
     queryFn: fetchBroadcastOverrides,
+    enabled: isAdmin,
   });
 
   const { data: scoreboardData } = useQuery({
     queryKey: ["games", "brazilCuration", i18n.language],
     queryFn: () => fetchGames({ region: "BR", lang: i18n.language }),
+    enabled: isAdmin,
   });
 
   const saveMutation = useMutation({
@@ -197,7 +198,8 @@ export function BrazilSpotlightPage() {
         )}
       </section>
 
-      {/* Section 3: Weekly BR Broadcast Curation */}
+      {/* Section 3: curadoria de canais — só administradores */}
+      {isAdmin && (
       <section className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
@@ -207,12 +209,6 @@ export function BrazilSpotlightPage() {
             </h2>
             <p className="mt-1 text-xs text-slate-400">{t("brazil.curationSubtitle")}</p>
           </div>
-          {!isAdmin && (
-            <span className="inline-flex items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-900 px-3 py-1.5 text-xs font-semibold text-slate-300">
-              <Lock className="h-3.5 w-3.5 text-amber-400" />
-              {t("brazil.adminOnly")}
-            </span>
-          )}
         </div>
 
         {curationError && (
@@ -246,8 +242,7 @@ export function BrazilSpotlightPage() {
                   )}
                 </div>
 
-                {isAdmin ? (
-                  <div className="flex flex-wrap items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                     {providersList.map((prov) => {
                       const checked = selected.includes(prov.id);
                       return (
@@ -295,14 +290,12 @@ export function BrazilSpotlightPage() {
                       </button>
                     )}
                   </div>
-                ) : (
-                  <BroadcastBadges broadcasts={game.broadcasts} />
-                )}
               </div>
             );
           })}
         </div>
       </section>
+      )}
     </div>
   );
 }

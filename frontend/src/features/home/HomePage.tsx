@@ -1,9 +1,10 @@
 import { useQuery } from "@tanstack/react-query";
-import { ArrowRight, Newspaper, Sparkles, Star } from "lucide-react";
+import { ArrowRight, Sparkles, Star } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import { FeaturedGameCard } from "../../components/FeaturedGameCard";
+import { NewsThumbnail } from "../../components/NewsThumbnail";
 import { GameCard } from "../../components/GameCard";
 import { TeamSelectorModal } from "../../components/TeamSelectorModal";
 import { fetchGames, fetchNews, fetchTeams } from "../../services/api";
@@ -320,18 +321,11 @@ export function HomePage() {
                 rel="noreferrer"
                 className="group flex flex-col overflow-hidden rounded-2xl border border-slate-800 bg-slate-900/75 transition hover:border-slate-600"
               >
-                {item.image_url ? (
-                  <img
-                    src={item.image_url}
-                    alt={item.title}
-                    className="h-40 w-full object-cover transition duration-300 group-hover:scale-[1.02]"
-                    loading="lazy"
-                  />
-                ) : (
-                  <div className="flex h-40 items-center justify-center bg-slate-800/70">
-                    <Newspaper className="h-8 w-8 text-slate-600" />
-                  </div>
-                )}
+                <NewsThumbnail
+                  src={item.image_url}
+                  alt={item.title}
+                  className="h-40 w-full object-cover transition duration-300 group-hover:scale-[1.02]"
+                />
                 <div className="flex flex-1 flex-col justify-between p-4">
                   <div>
                     <div className="mb-2 flex items-center gap-2 text-[11px] font-semibold">

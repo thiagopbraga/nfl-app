@@ -41,7 +41,7 @@ from app.schemas.nfl import (
     WeekOption,
 )
 from app.services.broadcast_service import resolve_broadcasts
-from app.services.rss_service import fetch_rss_news
+from app.services.rss_service import browser_safe_image_url, enrich_missing_news_images, fetch_rss_news
 
 logger = logging.getLogger(__name__)
 
@@ -93,6 +93,25 @@ def normalize_abbr(abbr: str | None) -> str:
         return "NFL"
     upper = abbr.strip().upper()
     return ABBR_ALIASES.get(upper, upper)
+
+
+_STORY_ID_RE = re.compile(r"/id/(\d+)")
+
+
+def _story_id(url: str) -> str | None:
+    match = _STORY_ID_RE.search(url or "")
+    return match.group(1) if match else None
+
+
+def balance_parentheses(text: str) -> str:
+    """Fecha parênteses que a tradução PT da ESPN deixa abertos no texto da jogada."""
+    if not text:
+        return text
+    trimmed = text.rstrip()
+    missing = trimmed.count("(") - trimmed.count(")")
+    if missing > 0:
+        return trimmed + (")" * missing)
+    return trimmed
 
 
 @lru_cache
@@ -620,7 +639,7 @@ class ESPNClient:
                     team_abbr=sp_abbr,
                     team_logo=meta.logo_url if meta else sp_team.get("logo"),
                     play_type=(sp.get("type") or {}).get("text"),
-                    text=str(sp.get("text") or ""),
+                    text=balance_parentheses(str(sp.get("text") or "")),
                     away_score=int(sp.get("awayScore") or 0),
                     home_score=int(sp.get("homeScore") or 0),
                 )
@@ -980,7 +999,13 @@ class ESPNClient:
             if not _is_nfl_article(art, str(web_url)):
                 continue
             images = art.get("images") or []
-            image_url = images[0].get("url") if images else None
+            raw_image = None
+            for image in images:
+                if isinstance(image, dict) and image.get("url"):
+                    raw_image = str(image["url"])
+                    if (image.get("type") or "").lower() == "header":
+                        break
+            image_url = browser_safe_image_url(raw_image)
 
             team_abbrs: list[str] = []
             for cat in art.get("categories") or []:
@@ -1027,8 +1052,13 @@ class ESPNClient:
 
         collected: list[NewsItem] = []
         seen_keys: set[str] = set()
+        seen_story_ids: set[str] = set()
 
         def _add_item(item: NewsItem, force_team: bool = False) -> None:
+            story_id = _story_id(item.url)
+            # O RSS da ESPN repete a matéria da API sem foto. Fica a versão que já tem imagem.
+            if story_id and story_id in seen_story_ids:
+                return
             dedupe_url = item.url.strip().lower()
             dedupe_title = item.title.strip().lower()
             if dedupe_url in seen_keys or dedupe_title in seen_keys:
@@ -1037,6 +1067,8 @@ class ESPNClient:
                 return
             seen_keys.add(dedupe_url)
             seen_keys.add(dedupe_title)
+            if story_id:
+                seen_story_ids.add(story_id)
             if force_team and team_meta and team_meta.abbr not in item.team_abbrs:
                 item.team_abbrs.append(team_meta.abbr)
             collected.append(item)
@@ -1085,6 +1117,11 @@ class ESPNClient:
                 final_items = collected[:limit]
         else:
             final_items = collected[:limit]
+
+        try:
+            await enrich_missing_news_images(final_items, transport=self._transport)
+        except Exception:
+            logger.warning("Falha ao completar fotos ausentes das notícias", exc_info=True)
 
         response = NewsResponse(items=final_items)
         cache_store.set("news", cache_key, response)

@@ -183,7 +183,8 @@
     "tabPicks": "Meus Palpites",
     "tabLeagues": "Ligas entre Amigos",
     "copySummary": "Copiar Resumo dos Palpites",
-    "copied": "Resumo Copiado!",
+    "copied": "Resumo dos palpites copiado.",
+    "copyError": "Não foi possível copiar o resumo. Tente de novo.",
     "record": "Desempenho",
     "correct": "Acertos",
     "wrong": "Erros",
@@ -249,8 +250,8 @@
     "enableFirst": "Ative as notificações primeiro para testar.",
     "testBody": "Alertas ativos para {{team}} no Gridiron Hub!",
     "testSent": "Notificação de teste enviada!",
-    "workerVapidActive": "Worker Web Push VAPID ativo",
-    "workerLocalMode": "Modo local (configure VAPID no .env para push fechado)"
+    "pushReady": "Os alertas também chegam com o app fechado.",
+    "pushPreview": "Os alertas funcionam com o app aberto."
   },
   "brazil": {
     "title": "NFL Brasil & Extras",

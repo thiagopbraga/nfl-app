@@ -50,6 +50,21 @@ export function NotificationsModal({ isOpen, onClose }: NotificationsModalProps)
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [isOpen, onClose]);
 
+  useEffect(() => {
+    if (!isOpen || !pushStatus) return;
+    if (pushStatus.vapid_configured) {
+      console.info(
+        `[notifications] Web Push VAPID worker active (scheduler: ${
+          pushStatus.scheduler_enabled ? "auto 5m" : "manual"
+        }, subscriptions: ${pushStatus.subscriptions_count}).`
+      );
+      return;
+    }
+    console.info(
+      "[notifications] VAPID keys are not configured. Background push is unavailable; alerts stay in the local Notification API while the app is open."
+    );
+  }, [isOpen, pushStatus]);
+
   if (!isOpen) return null;
 
   const syncExistingSubscription = async (nextPrefs: typeof prefs) => {
@@ -158,15 +173,12 @@ export function NotificationsModal({ isOpen, onClose }: NotificationsModalProps)
         </div>
 
         {pushStatus && (
-          <div className="mt-3 flex items-center justify-between rounded-xl border border-slate-800 bg-slate-950/70 px-3 py-2 text-[11px]">
-            <span className="inline-flex items-center gap-1.5 text-slate-300">
-              <Radio className="h-3.5 w-3.5 text-[var(--team-accent)]" />
+          <div className="mt-3 flex items-start gap-2 rounded-xl border border-slate-800 bg-slate-950/70 px-3 py-2 text-[11px] text-slate-300">
+            <Radio className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--team-accent)]" />
+            <span>
               {pushStatus.vapid_configured
-                ? t("notifications.workerVapidActive")
-                : t("notifications.workerLocalMode")}
-            </span>
-            <span className="text-slate-500">
-              {pushStatus.scheduler_enabled ? "Auto 5m" : "Manual"}
+                ? t("notifications.pushReady")
+                : t("notifications.pushPreview")}
             </span>
           </div>
         )}
