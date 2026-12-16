@@ -1228,6 +1228,74 @@ def test_resolve_broadcasts_week_14_matchup_overrides() -> None:
     assert dazn.url == "https://www.dazn.com/l/nfl-game-pass"
 
 
+def test_resolve_broadcasts_week_15_matchup_overrides() -> None:
+    """Semana 15 (qui 17/12 a seg 21/12) usa a data de Brasília e só canais confirmados."""
+
+    def _event(event_id: str, date: str, away: str, home: str, network: str = "CBS") -> dict:
+        return {
+            "id": event_id,
+            "date": date,
+            "competitions": [
+                {
+                    "broadcasts": [{"names": [network]}],
+                    "venue": {"address": {"country": "USA"}},
+                    "competitors": [
+                        {"homeAway": "home", "team": {"abbreviation": home}},
+                        {"homeAway": "away", "team": {"abbreviation": away}},
+                    ],
+                }
+            ],
+        }
+
+    # 22h15 BRT de quinta = 01:15Z de sexta. ge tv + DAZN + SporTV, sem ESPN/Disney+.
+    tnf = resolve_broadcasts(_event("sf-lac", "2026-12-18T01:15Z", "SF", "LAC", "PRIME VIDEO"), region="BR", lang="pt-BR")
+    assert [b.id for b in tnf] == ["getv_youtube", "dazn_gamepass", "sportv_getv"]
+    assert tnf[0].url == "https://www.youtube.com/watch?v=1tJqT87_-v8"
+    assert tnf[2].name == "SporTV / Globoplay"
+    assert tnf[2].url == "https://globoplay.globo.com/canais/sportv/"
+
+    # Sábado: só DAZN. O segundo jogo cai em 01:20Z de domingo, mas é sábado em Brasília.
+    sat_early = resolve_broadcasts(_event("sea-phi", "2026-12-19T22:00Z", "SEA", "PHI", "FOX"), region="BR", lang="pt-BR")
+    assert [b.id for b in sat_early] == ["dazn_gamepass"]
+    sat_night = resolve_broadcasts(_event("chi-buf", "2026-12-20T01:20Z", "CHI", "BUF", "CBS"), region="BR", lang="pt-BR")
+    assert [b.id for b in sat_night] == ["dazn_gamepass"]
+
+    # Domingo: ESPN 2 nos dois jogos da tarde confirmados.
+    for away, home, date in (("CIN", "CAR", "2026-12-20T18:00Z"), ("DEN", "LV", "2026-12-20T21:25Z")):
+        options = resolve_broadcasts(_event(f"{away}-{home}", date, away, home), region="BR", lang="pt-BR")
+        assert [b.id for b in options] == ["dazn_gamepass", "espn_disney"], f"{away}@{home}"
+        assert options[1].url == "https://www.disneyplus.com/pt-br"
+
+    # ge tv no YouTube: DAL@LAR às 18h25, sem ESPN/Disney+.
+    dal = resolve_broadcasts(_event("dal-lar", "2026-12-20T21:25Z", "DAL", "LAR"), region="BR", lang="pt-BR")
+    assert [b.id for b in dal] == ["getv_youtube", "dazn_gamepass"]
+    assert dal[0].url == "https://www.youtube.com/watch?v=SIbmJq0sL3w"
+
+    sunday_only_dazn = [
+        ("MIA", "GB", "2026-12-20T18:00Z"),
+        ("IND", "TEN", "2026-12-20T18:00Z"),
+        ("CLE", "NYG", "2026-12-20T18:00Z"),
+        ("BAL", "PIT", "2026-12-20T18:00Z"),
+        ("NO", "TB", "2026-12-20T18:00Z"),
+        ("ATL", "WSH", "2026-12-20T18:00Z"),
+        ("JAX", "HOU", "2026-12-20T18:00Z"),
+        ("NYJ", "ARI", "2026-12-20T21:05Z"),
+    ]
+    for away, home, date in sunday_only_dazn:
+        options = resolve_broadcasts(_event(f"{away}-{home}", date, away, home, "FOX"), region="BR", lang="pt-BR")
+        assert [b.id for b in options] == ["dazn_gamepass"], f"{away}@{home}"
+        assert "Exclusivo" in (options[0].note or "")
+
+    # 22h20 BRT de domingo = 01:20Z de segunda. SNF sem ESPN/Disney+.
+    snf = resolve_broadcasts(_event("det-min", "2026-12-21T01:20Z", "DET", "MIN", "NBC"), region="BR", lang="pt-BR")
+    assert [b.id for b in snf] == ["dazn_gamepass", "sportv_getv"]
+
+    # 22h15 BRT de segunda = 01:15Z de terça.
+    mnf = resolve_broadcasts(_event("ne-kc", "2026-12-22T01:15Z", "NE", "KC", "ESPN"), region="BR", lang="pt-BR")
+    assert [b.id for b in mnf] == ["dazn_gamepass", "espn_disney"]
+    assert mnf[0].url == "https://www.dazn.com/pt-BR/competitions/nfl"
+
+
 @pytest.mark.asyncio
 async def test_news_drops_imageless_rss_duplicate_of_api_story() -> None:
     api_article = {
